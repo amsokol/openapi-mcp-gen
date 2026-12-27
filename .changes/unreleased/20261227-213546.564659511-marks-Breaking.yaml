@@ -1,0 +1,4 @@
+project: marks
+kind: Breaking
+body: 'Two errors of one operation with the same status and the same members are refused, since nobody who calls over HTTP could tell them apart. What to do: give one of them a status of its own, or a member that the other does not have.'
+time: 2026-12-27T21:35:46.564659511+01:00

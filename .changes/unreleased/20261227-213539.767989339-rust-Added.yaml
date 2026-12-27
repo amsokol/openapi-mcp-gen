@@ -1,0 +1,4 @@
+project: rust
+kind: Added
+body: '`openapi-mcp-rust check` tells which files are not what would be written now.'
+time: 2026-12-27T21:35:39.767989339+01:00

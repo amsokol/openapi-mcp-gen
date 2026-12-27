@@ -397,6 +397,13 @@
                     "throttling": true
                 }
             }
+        },
+        "securitySchemes": {
+            "smithy.api.httpBearerAuth": {
+                "description": "HTTP Bearer authentication",
+                "scheme": "Bearer",
+                "type": "http"
+            }
         }
     },
     "info": {
@@ -487,6 +494,12 @@
                         "description": "TooManyRequests 429 response"
                     }
                 },
+                "security": [
+                    {
+                        "smithy.api.httpBearerAuth": []
+                    },
+                    {}
+                ],
                 "x-allowed-to": "anyone",
                 "x-readonly": true
             }
@@ -540,6 +553,12 @@
                         "description": "TooManyRequests 429 response"
                     }
                 },
+                "security": [
+                    {
+                        "smithy.api.httpBearerAuth": []
+                    },
+                    {}
+                ],
                 "x-allowed-to": "anyone",
                 "x-readonly": true
             }
@@ -743,10 +762,21 @@
                         "description": "TooManyRequests 429 response"
                     }
                 },
+                "security": [
+                    {
+                        "smithy.api.httpBearerAuth": []
+                    },
+                    {}
+                ],
                 "x-allowed-to": "anyone",
                 "x-only": "mcp",
                 "x-readonly": true
             }
         }
-    }
+    },
+    "security": [
+        {
+            "smithy.api.httpBearerAuth": []
+        }
+    ]
 }

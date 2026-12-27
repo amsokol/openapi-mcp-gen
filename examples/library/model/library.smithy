@@ -7,6 +7,7 @@ use aws.protocols#restJson1
 /// Lends the books of a small town library.
 @title("Library")
 @restJson1
+@httpBearerAuth
 service Library {
     version: "2026-12-27"
     operations: [
@@ -27,6 +28,7 @@ service Library {
 /// Finds books by their author and genre.
 @readonly
 @allowedTo("anyone")
+@optionalAuth
 @http(method: "GET", uri: "/books")
 operation ListBooks {
     input := {
@@ -60,6 +62,7 @@ operation ListBooks {
 /// Gives one book.
 @readonly
 @allowedTo("anyone")
+@optionalAuth
 @http(method: "GET", uri: "/books/{isbn}")
 operation GetBook {
     input := {
@@ -141,6 +144,7 @@ operation ReturnBook {
 @readonly
 @only("mcp")
 @allowedTo("anyone")
+@optionalAuth
 @http(method: "POST", uri: "/suggestions")
 operation SuggestBooks {
     input := {

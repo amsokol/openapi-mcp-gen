@@ -26,6 +26,15 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 
 ## Unreleased
 
+### Breaking
+
+- Two errors of one operation with the same status and the same members are refused, since nobody who calls over HTTP could tell them apart. What to do: give one of them a status of its own, or a member that the other does not have.
+
 ### Added
 
 - The program `smithy-openapi-marks` completes the OpenAPI document that Smithy makes of a contract: it writes in the marks of the contract, `@readonly`, `@idempotent`, `@sensitive`, and the descriptions, titles and defaults that the plugin of Smithy leaves out, or stops and says what has no place.
+- Contracts with `@httpBearerAuth`, `@httpBasicAuth` or `@httpApiKeyAuth` are taken. They are held against `security` of the document, and `@optionalAuth`, which the plugin loses, is written into it.
+
+### Fixed
+
+- The default of a shape no longer reaches a member that takes it back with `= null`.

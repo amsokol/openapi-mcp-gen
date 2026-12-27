@@ -32,6 +32,9 @@ structure staffOnly {}
 @mark("service")
 @shown("service")
 @restJson1
+@httpBearerAuth
+@httpApiKeyAuth(name: "X-Card", in: "header")
+@auth([httpBearerAuth])
 service Library {
     version: "2026-12-27"
     operations: [
@@ -222,6 +225,7 @@ structure LibraryBroken {
 }
 
 @readonly
+@auth([])
 @http(method: "GET", uri: "/books")
 operation FindBooks {
     input: FindBooksInput
@@ -254,6 +258,7 @@ structure FindBooksOutput {
 }
 
 @readonly
+@optionalAuth
 @http(method: "GET", uri: "/books/{isbn}")
 operation GetBook {
     input := {
@@ -270,6 +275,7 @@ operation GetBook {
     }
 }
 
+@auth([httpApiKeyAuth])
 @http(method: "POST", uri: "/close", code: 204)
 operation CloseLibrary {
     input: Unit
@@ -298,6 +304,13 @@ string ShortName
 
 @timestampFormat("date-time")
 timestamp Moment
+
+/// says: enum with a default
+@default("paper")
+enum Cover {
+    PAPER = "paper"
+    LEATHER = "leather"
+}
 
 /// says: enum
 @title("title: enum")
@@ -373,6 +386,10 @@ structure Everything {
     @clientOptional
     @required
     noDefault: String = null
+
+    cover: Cover = "paper"
+
+    noDefaultOfItsShape: Cover = null
 
     @addedDefault
     word: Word = "hello"

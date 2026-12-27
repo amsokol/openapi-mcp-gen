@@ -1,0 +1,753 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Reading room",
+        "version": "1.4",
+        "summary": "Keeps the readers of a library and their notes."
+    },
+    "security": [
+        {
+            "card": []
+        }
+    ],
+    "paths": {
+        "/readers": {
+            "head": {
+                "operationId": "forgetReaders",
+                "tags": [
+                    "Readers"
+                ],
+                "description": "Forgets who has read what.",
+                "x-called": "inside",
+                "responses": {
+                    "204": {
+                        "description": "It is forgotten."
+                    }
+                }
+            },
+            "get": {
+                "operationId": "listReaders",
+                "tags": [
+                    "Readers"
+                ],
+                "summary": "List the readers",
+                "description": "Gives the readers, one page at a time.",
+                "x-weight": 3,
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PageKey"
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/Limit"
+                        }
+                    },
+                    {
+                        "name": "X-Trace-Id",
+                        "in": "header",
+                        "description": "A name for this call in the log.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "lang",
+                        "in": "cookie",
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of readers.",
+                        "headers": {
+                            "X-Total": {
+                                "description": "How many readers there are.",
+                                "required": true,
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            },
+                            "X-Next-Key": {
+                                "description": "The key of the next page.",
+                                "x-secret": true,
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Reader"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/readers/{id}": {
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "description": "The number of the reader.",
+                    "schema": {
+                        "type": "string",
+                        "maxLength": 8
+                    }
+                }
+            ],
+            "put": {
+                "operationId": "putReader",
+                "tags": [
+                    "Readers"
+                ],
+                "description": "Writes a reader.",
+                "security": [
+                    {
+                        "card": [],
+                        "desk": [
+                            "readers:write"
+                        ]
+                    },
+                    {
+                        "key": []
+                    }
+                ],
+                "x-weight": 5,
+                "x-audit": {
+                    "keep": "30 days"
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reader"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The reader as it was before.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reader"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "There was no such reader."
+                    },
+                    "4XX": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "delete-reader",
+                "tags": [
+                    "Readers"
+                ],
+                "summary": "Take a reader out",
+                "deprecated": true,
+                "x-hidden": true,
+                "responses": {
+                    "204": {
+                        "description": "The reader is out."
+                    },
+                    "404": {
+                        "description": "There is no such reader.",
+                        "headers": {
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/readers/all": {
+            "delete": {
+                "operationId": "deleteAllReaders",
+                "tags": [
+                    "Readers"
+                ],
+                "description": "Takes every reader out.",
+                "x-called": "inside",
+                "responses": {
+                    "204": {
+                        "description": "The readers are out."
+                    }
+                }
+            }
+        },
+        "/readers/{id}/letter": {
+            "get": {
+                "operationId": "readLetter",
+                "tags": [
+                    "Readers"
+                ],
+                "description": "The letter to a reader, to be printed.",
+                "x-called": "http",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The letter.",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/notes": {
+            "get": {
+                "operationId": "countNotes",
+                "tags": [
+                    "Notes"
+                ],
+                "description": "Counts the notes by the days or the weeks in which they were written.",
+                "parameters": [
+                    {
+                        "name": "by",
+                        "in": "query",
+                        "description": "What the notes are counted by.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "day",
+                                "week"
+                            ],
+                            "default": "day"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "How many notes each day has.",
+                        "headers": {
+                            "X-Total": {
+                                "required": true,
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": "integer",
+                                        "format": "int64"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "addNotes",
+                "tags": [
+                    "Notes"
+                ],
+                "description": "Adds notes, several at once.",
+                "security": [],
+                "requestBody": {
+                    "description": "The notes.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                    "$ref": "#/components/schemas/Note"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The notes are there."
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "changeNotes",
+                "tags": [
+                    "Notes"
+                ],
+                "description": "Changes how notes are kept.",
+                "x-readonly": false,
+                "x-idempotent": true,
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "days": {
+                                        "type": "integer",
+                                        "format": "int32",
+                                        "default": 30
+                                    },
+                                    "places": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                            "$ref": "#/components/schemas/Address"
+                                        }
+                                    },
+                                    "about": {
+                                        "$ref": "#/components/schemas/Topic"
+                                    },
+                                    "way": {
+                                        "oneOf": [
+                                            {
+                                                "$ref": "#/components/schemas/Address"
+                                            },
+                                            {
+                                                "type": "string",
+                                                "x-secret": true
+                                            }
+                                        ]
+                                    },
+                                    "tree": {
+                                        "$ref": "#/components/schemas/Branch"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "How many notes were changed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/notes/{id}": {
+            "get": {
+                "operationId": "getNote",
+                "tags": [
+                    "Notes"
+                ],
+                "description": "Gives a note.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The note.",
+                        "headers": {
+                            "ETag": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Note"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "card": {
+                "type": "http",
+                "scheme": "bearer"
+            },
+            "desk": {
+                "type": "oauth2",
+                "flows": {
+                    "clientCredentials": {
+                        "tokenUrl": "https://example.com/token",
+                        "scopes": {
+                            "readers:write": "Change readers."
+                        }
+                    }
+                }
+            },
+            "key": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "X-Key"
+            }
+        },
+        "parameters": {
+            "PageKey": {
+                "name": "page-key",
+                "in": "query",
+                "description": "The key of the page, from the answer with the one before.",
+                "x-secret": true,
+                "schema": {
+                    "type": "string"
+                }
+            }
+        },
+        "responses": {
+            "Problem": {
+                "description": "What went wrong.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "schemas": {
+            "Limit": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 10
+            },
+            "Problem": {
+                "type": "object",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "Pin": {
+                "type": "string",
+                "x-secret": true,
+                "minLength": 4
+            },
+            "Reader": {
+                "type": "object",
+                "description": "A reader of the library.",
+                "x-owner": "desk",
+                "additionalProperties": false,
+                "required": [
+                    "id",
+                    "kind"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "child",
+                            "grown-up"
+                        ],
+                        "default": "child"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "pin": {
+                        "$ref": "#/components/schemas/Pin"
+                    },
+                    "old-pins": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Pin"
+                        }
+                    },
+                    "born": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "address": {
+                        "$ref": "#/components/schemas/Address"
+                    },
+                    "home": {
+                        "$ref": "#/components/schemas/Home"
+                    },
+                    "key": {
+                        "$ref": "#/components/schemas/Key"
+                    },
+                    "answers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string",
+                            "x-secret": true
+                        }
+                    }
+                }
+            },
+            "Address": {
+                "type": "object",
+                "properties": {
+                    "street-name": {
+                        "type": "string",
+                        "default": "Main Street"
+                    },
+                    "floor": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int32",
+                        "default": 1
+                    }
+                }
+            },
+            "Home": {
+                "description": "An address with more to it.",
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/Address"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "rooms": {
+                                "type": "number",
+                                "default": 2.5
+                            },
+                            "door-code": {
+                                "type": "string",
+                                "x-secret": true
+                            }
+                        }
+                    }
+                ]
+            },
+            "Key": {
+                "type": "object",
+                "x-secret": true,
+                "required": [
+                    "teeth"
+                ],
+                "properties": {
+                    "teeth": {
+                        "type": "string"
+                    },
+                    "copies": {
+                        "type": "integer",
+                        "format": "int32",
+                        "default": 10000
+                    }
+                }
+            },
+            "Note": {
+                "type": "object",
+                "required": [
+                    "text"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string"
+                    },
+                    "is-loud": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "colours": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "default": [
+                            "black",
+                            "white"
+                        ]
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "default": []
+                    },
+                    "place": {
+                        "type": "object",
+                        "default": {
+                            "page": 1
+                        },
+                        "properties": {
+                            "page": {
+                                "type": "integer",
+                                "format": "int32",
+                                "default": 7
+                            },
+                            "line": {
+                                "type": "integer",
+                                "format": "int32",
+                                "default": -1
+                            }
+                        }
+                    },
+                    "from": {
+                        "description": "Where the text comes from.",
+                        "oneOf": [
+                            {
+                                "type": "object",
+                                "description": "A document of the library.",
+                                "additionalProperties": false,
+                                "required": [
+                                    "shelf"
+                                ],
+                                "properties": {
+                                    "shelf": {
+                                        "type": "string"
+                                    },
+                                    "row": {
+                                        "type": "integer",
+                                        "format": "int32",
+                                        "default": 1
+                                    }
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "description": "A letter.\nIt lies in the box of its sender.",
+                                "additionalProperties": false,
+                                "required": [
+                                    "sender"
+                                ],
+                                "properties": {
+                                    "sender": {
+                                        "type": "string",
+                                        "description": "Who wrote it."
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                }
+            },
+            "Topic": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/Person"
+                    },
+                    {
+                        "$ref": "#/components/schemas/Town"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                        "person": "#/components/schemas/Person",
+                        "town": "#/components/schemas/Town"
+                    }
+                }
+            },
+            "Person": {
+                "type": "object",
+                "required": [
+                    "kind"
+                ],
+                "properties": {
+                    "kind": {
+                        "const": "person"
+                    },
+                    "age": {
+                        "type": "integer",
+                        "format": "int32",
+                        "default": 40
+                    },
+                    "secret-name": {
+                        "type": "string",
+                        "x-secret": true
+                    }
+                }
+            },
+            "Town": {
+                "type": "object",
+                "required": [
+                    "kind"
+                ],
+                "properties": {
+                    "kind": {
+                        "const": "town"
+                    },
+                    "is-big": {
+                        "type": "boolean",
+                        "default": true
+                    }
+                }
+            },
+            "Branch": {
+                "type": "object",
+                "properties": {
+                    "left": {
+                        "$ref": "#/components/schemas/Branch"
+                    },
+                    "leaves": {
+                        "type": "integer",
+                        "format": "int32",
+                        "default": 5
+                    }
+                }
+            }
+        }
+    }
+}

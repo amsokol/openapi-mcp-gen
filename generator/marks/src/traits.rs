@@ -24,6 +24,9 @@ pub enum Handling {
     /// It says where a part of the contract stands in a call, so it is held against
     /// `OpenAPI` when that part is looked for.
     Form,
+    /// It says who may enter, which the document says by `security`: it is held against
+    /// that.
+    Authentication,
     /// It speaks to the tools of Smithy and says nothing of the server.
     Nothing,
     /// It is not known here, and leaving it out would change what the contract says.
@@ -42,6 +45,14 @@ const MARKS: [&str; 10] = [
     "since",
     "tags",
     "unstable",
+];
+
+/// The schemes of authentication of Smithy itself.
+pub const AUTHENTICATION: [&str; 4] = [
+    "httpApiKeyAuth",
+    "httpBasicAuth",
+    "httpBearerAuth",
+    "httpDigestAuth",
 ];
 
 /// The extension that holds the message of `@deprecated`.
@@ -78,6 +89,8 @@ pub fn handling(id: &str) -> Handling {
         "addedDefault" | "clientOptional" | "private" | "suppress" | "synthetic" => {
             Handling::Nothing
         }
+        "auth" | "optionalAuth" => Handling::Authentication,
+        name if AUTHENTICATION.contains(&name) => Handling::Authentication,
         name if MARKS.contains(&name) => Handling::Mark,
         _ => Handling::Unknown,
     }

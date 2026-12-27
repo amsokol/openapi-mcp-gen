@@ -1,0 +1,5 @@
+model.json: example.library#ShelfFull
+  It has the status 409 and the same members as example.library#BookThere, so nobody who calls over HTTP can tell the two apart.
+  What to do: give one of them a status of its own, or a member that the other does not have.
+
+refused: 1 problem

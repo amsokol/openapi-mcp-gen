@@ -1,0 +1,2 @@
+document = openapi.json
+output = "src/api"

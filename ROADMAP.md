@@ -21,21 +21,21 @@ An extra beside the generator itself. It comes first because the example is writ
 
 **Done when** the example answers the same over MCP and over HTTP from one process, and only the logic and the check of who comes in are written by hand.
 
-- [x] _Decide:_ how a tool is named after its operation ([The chain](ARCHITECTURE.md#the-chain)).
-- [x] _Decide:_ the crates of the example of a host outside the list of licences ([The chain](ARCHITECTURE.md#the-chain)).
-- [ ] _Decide:_ two errors of one operation with the same status and the same members. A caller over HTTP cannot tell them apart, and ogen makes no code for them. Proposal: `smithy-openapi-marks` refuses them.
-- [ ] _Decide:_ the traits of authentication, such as `@httpBearerAuth`, which stop `smithy-openapi-marks` today. Proposal: let them pass, since the plugin writes them, and leave the check itself to the host.
-- [ ] `openapi-mcp-rust generate` writes beside the code of openapi-to-rust, and `openapi-mcp-rust check` compares.
-- [ ] It reads only the document and its settings, and knows nothing of Smithy. A test runs it on a document that was written by hand.
-- [ ] The tools: name, description, schemas, hints, the errors of the contract, and the call to the interface.
-- [ ] The settings name each mark of the contract and what is done with it: passed on to the host, or deciding where an operation can be called. One that is not named stops the program.
-- [ ] An operation "only in MCP" is no route, one "only inside" is neither a route nor a tool.
-- [ ] The host is asked whether a call may go on, with the operation, its marks and the data of the request, before the arguments are checked, and the same over HTTP and MCP.
-- [ ] The logic knows who has called, over both.
-- [ ] Defaults are put in before the logic, in nested structures too, until openapi-to-rust does it.
-- [ ] A secret never shows: not in `Debug`, not in an error.
-- [ ] The limits are checked over both: a call that breaks one does not reach the logic.
-- [ ] A test with a client of MCP and with plain HTTP against one process.
+- [x] _Decide:_ how a tool is named after its operation ([How a tool is made](ARCHITECTURE.md#how-a-tool-is-made)).
+- [x] _Decide:_ the crates of the example of a host outside the list of licences ([The crates of a host](ARCHITECTURE.md#the-crates-of-a-host)).
+- [x] _Decide:_ two errors of one operation with the same status and the same members are refused by `smithy-openapi-marks` ([What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses)).
+- [x] _Decide:_ the traits of authentication pass `smithy-openapi-marks`, and the check itself is the host's ([What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses)).
+- [x] `openapi-mcp-rust generate` writes beside the code of openapi-to-rust, and `openapi-mcp-rust check` compares.
+- [x] It reads only the document and its settings, and knows nothing of Smithy. A test runs it on a document that was written by hand.
+- [x] The tools: name, description, schemas, hints, the errors of the contract, and the call to the interface.
+- [x] The settings name each mark of the contract and what is done with it: passed on to the host, or deciding where an operation can be called. One that is not named stops the program.
+- [x] An operation "only in MCP" is no route, one "only inside" is neither a route nor a tool.
+- [x] The host is asked whether a call may go on, with the operation, its marks and the data of the request, before the arguments are checked, and the same over HTTP and MCP.
+- [x] The logic knows who has called, over both.
+- [x] Defaults are put in before the logic, in nested structures too, until openapi-to-rust does it.
+- [x] A secret never shows: not in `Debug`, not in an error.
+- [x] The limits are checked over both: a call that breaks one does not reach the logic.
+- [x] A test with a client of MCP and with plain HTTP against one process.
 
 ## 3. The first releases
 
@@ -45,7 +45,7 @@ How it goes is in [The releases](ARCHITECTURE.md#the-releases).
 
 - [ ] `mise run release`: the version and the changelog of one program from the records of changes.
 - [ ] The workflow, the five files with checksums and attestations, and the rehearsal.
-- [ ] _Decide:_ whether the crates go to crates.io too.
+- [x] _Decide:_ mise takes the programs from the releases on GitHub, by tag. crates.io comes [later](#6-cratesio).
 
 ## 4. Go
 
@@ -53,3 +53,15 @@ How it goes is in [The releases](ARCHITECTURE.md#the-releases).
 
 - [ ] `openapi-mcp-go` over the code of ogen, with the same calls and the same expected answers.
 - [ ] The tools of Go in mise and in the gate.
+
+## 5. More of OpenAPI
+
+**Done when** the example of the library, written in OpenAPI 3.0 and in YAML, gives the same tools.
+
+- [ ] Documents in OpenAPI 3.0, and documents in YAML.
+
+## 6. crates.io
+
+**Done when** `cargo install` brings each program from crates.io, and a tag publishes there too.
+
+- [ ] `openapi-mcp-contract`, the library of all programs, and the programs themselves.

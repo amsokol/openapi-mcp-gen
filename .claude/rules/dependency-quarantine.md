@@ -2,7 +2,7 @@
 
 Take the **newest release that is at least 2 days old**: of crates, tools, actions of GitHub and anything else that is downloaded by version. A forged release, or one from a stolen account, is usually found within days.
 
-- **Tools:** `mise.toml` says `latest`, `minimum_release_age` keeps young releases out, `mise.lock` holds the exact version, with a checksum for each system the tool is made for; that of Rust is left to rustup, which brings it. After a change of `mise.toml` run `mise lock`. mise does not hold back a version that is written out exactly: check its age yourself.
+- **Tools:** `mise.toml` says `latest`, `minimum_release_age` keeps young releases out, `mise.lock` holds the exact version, with a checksum for each system the tool is made for; that of Rust is left to rustup, which brings it, and a tool that is a crate is built from its source, whose checksum the registry has. After a change of `mise.toml` run `mise lock`. mise does not hold back a version that is written out exactly: check its age yourself.
 - **Crates:** Cargo refuses young releases itself, by `.cargo/config.toml`. Never lower the number and never override it. It lets a release pass whose time the registry does not tell, so read `git diff Cargo.lock` after every update.
 - **Actions of GitHub:** the full hash of the commit, with the version in a comment. mise in the workflow has its version and its checksum.
 - **If the newest allowed versions do not work together,** say so and let the owner decide.

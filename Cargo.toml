@@ -1,5 +1,11 @@
 [workspace]
-members = ["generator/contract", "generator/marks"]
+members = [
+    "examples/by-hand/rust",
+    "examples/library/rust",
+    "generator/contract",
+    "generator/marks",
+    "generator/rust",
+]
 resolver = "3"
 
 [workspace.package]
@@ -12,11 +18,28 @@ rust-version = "1.101"
 [workspace.dependencies]
 openapi-mcp-contract = { path = "generator/contract" }
 
+async-trait = "0.1.92"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
 clap = { version = "4.6.10", features = ["derive"] }
+http-body-util = "0.1.5"
+jiff = { version = "1.1.1", default-features = false, features = ["serde", "std"] }
+jsonschema = { version = "0.49.9", default-features = false }
+mime = "0.3.18"
+prettyplease = "0.3.1"
+proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+quote = "1.0.47"
+regex-syntax = "0.8.12"
+reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
+rmcp = { version = "3.17.0", default-features = false, features = ["server"] }
 serde = { version = "1.0.230", features = ["derive"] }
 # The digits of the numbers stay as they are in the file. The keys do not: keeping their
 # order brings a crate under another licence, and no generator goes by it.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+serde_urlencoded = "0.7.1"
+syn = { version = "3.0.10", features = ["full"] }
+tokio = { version = "1.55.0", features = ["rt"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+url = "2.5.9"
 
 [workspace.lints.rust]
 missing_docs = "deny"

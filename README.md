@@ -4,31 +4,95 @@ Writes the tools of [MCP](https://modelcontextprotocol.io/) for a service that i
 
 It is not a proxy. A tool calls your code directly, in the same process: there is no second program to run, and no HTTP request between the tool and the service.
 
-```text
-                    OpenAPI document
-                     │            │
-      ready generator│            │openapi-mcp-gen
-                     ↓            ↓
-          HTTP routes, types,   tools of MCP
-           and an interface       │
-                     │            │
-                     └─────┬──────┘
-                           ↓
-             your logic, written once
+```mermaid
+flowchart TD
+    document["<b>OpenAPI document</b>"]
+
+    document -->|a ready generator| routes
+    document -->|openapi-mcp-gen| tools
+
+    subgraph program ["your program, one process"]
+        routes["<b>HTTP routes</b><br/>types, an interface"]
+        tools["<b>Tools of MCP</b><br/>for AI agents"]
+        logic(["<b>Your logic</b><br/>written once"])
+        routes ==> logic
+        tools ==> logic
+    end
+
+    classDef contract fill:#ddf4ff,stroke:#0969da,color:#0a3069
+    classDef generated fill:#fff8c5,stroke:#bf8700,color:#4d2d00
+    classDef own fill:#dafbe1,stroke:#1a7f37,color:#044f1e
+    class document contract
+    class routes,tools generated
+    class logic own
+    style program fill:transparent,stroke:#8c959f,stroke-dasharray:6 4
 ```
 
-**Status: early.** The generator of the tools is not built yet: this page says what it will do. What is here already is [the help for contracts in Smithy](#if-your-contract-is-in-smithy). There is no release. What comes when is in [ROADMAP.md](ROADMAP.md), how it works and why in [ARCHITECTURE.md](ARCHITECTURE.md).
+Yellow is generated, green is what you write.
 
-## What it will write
+**Status: early.** `openapi-mcp-rust` works for Rust, Go comes later. There is no release yet. What comes when is in [ROADMAP.md](ROADMAP.md), how it works and why in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-A ready generator makes the types, the HTTP routes and the interface of the service: [openapi-to-rust](https://crates.io/crates/openapi-to-rust) for Rust, [ogen](https://github.com/ogen-go/ogen) for Go. `openapi-mcp-rust`, and after it `openapi-mcp-go`, will write beside that code, from the same document:
+## What you get
+
+[openapi-to-rust](https://crates.io/crates/openapi-to-rust) makes the types, the HTTP routes and the interface of the service. `openapi-mcp-rust` runs it and writes beside its code, from the same document:
 
 - **The tools:** name, description, JSON Schemas, hints, the errors, and the call to the interface.
-- **Where an operation can be called:** over both HTTP and MCP, only as a tool, or only from inside the program.
+- **Where an operation can be called:** over both HTTP and MCP, only over one of them, or only from inside the program.
 - **A question to your program before each call,** whether it may go on. It is the same over HTTP and MCP, and it comes before the arguments are checked.
-- **What the ready generator lacks so far:** defaults that reach the logic, who has called, secrets that never show in a log.
+- **What openapi-to-rust lacks so far:** defaults that reach the logic, who has called, secrets that never show in `Debug`.
 
 Between the document and the code nothing is written by hand. By hand you write the logic, and the check of who may come in.
+
+## Use it
+
+You need Rust and an [OpenAPI 3.1 document in JSON](ARCHITECTURE.md#what-is-not-taken).
+
+1. Install both programs:
+
+   ```bash
+   cargo install --locked openapi-to-rust@0.26.0
+   cargo install --locked --git https://github.com/amsokol/openapi-mcp-gen openapi-mcp-rust
+   ```
+
+2. Write `openapi-mcp-rust.toml` beside your `Cargo.toml`. Every key of the document that begins with `x-` has to be named, or the program stops: [what can be done with one](ARCHITECTURE.md#the-settings).
+
+   ```toml
+   document = "openapi.json"
+   output = "src/api"
+
+   [marks]
+   x-allowed-to = "pass"
+   x-only = { mcp = "mcp", inside = "inside" }
+   x-sensitive = "secret"
+   ```
+
+3. Run `openapi-mcp-rust generate`, add the crates that `src/api/REQUIRED_DEPS.toml` lists to your `Cargo.toml`, and commit all of it. In your CI `openapi-mcp-rust check` fails when the code is out of date.
+
+4. Write the logic and the guard:
+
+   ```rust
+   impl ServerApi for Library {
+       async fn get_book(&self, isbn: String) -> GetBookResponse { … }
+   }
+
+   impl Guard for Rights {
+       async fn allow(&self, operation: &'static Operation, request: &Extensions) -> Result<(), Denied> { … }
+   }
+   ```
+
+5. Serve one or both:
+
+   ```rust
+   let service = Service::new(library, Rights);
+   service.routes() // an axum::Router with the addresses of the document
+   service.tools()  // a handler for a server of rmcp, over HTTP or stdio
+   ```
+
+   For MCP alone take only `tools()`: without `routes()` no address is open.
+
+The [library that lends books](examples/library/rust) is a whole program: [the logic](examples/library/rust/src/library.rs), [the guard](examples/library/rust/src/rights.rs), and [both ways in at one address](examples/library/rust/src/lib.rs).
+
+**Mind the log:** at the level `trace` the crate `rmcp` prints whole requests, and with them the secrets that callers send.
 
 ## If your contract is in Smithy
 
@@ -55,11 +119,11 @@ mise install
 mise run gen
 ```
 
-This makes [openapi.json](examples/library/openapi.json) of the [contract of a library](examples/library/model/library.smithy).
+This makes [openapi.json](examples/library/openapi.json) of the [contract of a library](examples/library/model/library.smithy), and the code of the example from it.
 
 ## Work on it
 
-`mise run gate` runs every check, `mise tasks` lists the rest. The rules are in [CLAUDE.md](CLAUDE.md) and [.claude/rules](.claude/rules), for people as well as for agents. Changes are in the changelog [of `smithy-openapi-marks`](generator/marks/CHANGELOG.md) and in that [of the repository](CHANGELOG.md).
+`mise run gate` runs every check, `mise tasks` lists the rest. The rules are in [CLAUDE.md](CLAUDE.md) and [.claude/rules](.claude/rules), for people as well as for agents. Changes are in the changelogs [of `openapi-mcp-rust`](generator/rust/CHANGELOG.md), [of `smithy-openapi-marks`](generator/marks/CHANGELOG.md) and [of the repository](CHANGELOG.md).
 
 ## Licence
 

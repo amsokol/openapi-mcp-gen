@@ -91,6 +91,11 @@ checksum_source = "mise-versions"
 url = "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-pc-windows-msvc.tar.gz"
 url_api = "https://api.github.com/repos/EmbarkStudios/cargo-deny/releases/assets/826474249"
 
+[[tools."cargo:openapi-to-rust"]]
+version = "0.26.0"
+backend = "cargo:openapi-to-rust"
+specifiers = ["latest"]
+
 [[tools.changie]]
 version = "1.27.0"
 backend = "aqua:miniscruff/changie"

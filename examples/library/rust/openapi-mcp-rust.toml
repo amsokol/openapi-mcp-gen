@@ -1,0 +1,13 @@
+# What `openapi-mcp-rust generate` writes for this program. The paths are read from here.
+document = "../openapi.json"
+output = "src/api"
+
+# Each mark of the document has to be named, or the generator stops.
+[marks]
+x-allowed-to = "pass"
+x-enum-values = "values"
+x-idempotent = "idempotent"
+x-only = { mcp = "mcp", inside = "inside" }
+x-readonly = "read-only"
+x-retryable = "pass"
+x-sensitive = "secret"

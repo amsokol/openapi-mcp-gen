@@ -13,6 +13,9 @@ fragmentFileFormat: '{{.Time.Format "20060102-150405.000000000"}}-{{.Project}}-{
 # A changelog for each program, since each has versions of its own, and one for the
 # repository itself.
 projects:
+  - label: openapi-mcp-rust
+    key: rust
+    changelog: generator/rust/CHANGELOG.md
   - label: smithy-openapi-marks
     key: marks
     changelog: generator/marks/CHANGELOG.md

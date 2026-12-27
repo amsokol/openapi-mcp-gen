@@ -1,13 +1,17 @@
 //! Goes through a contract and its `OpenAPI` side by side and carries over what the
 //! plugin has left out. What has no place there, or has lost it, is a problem.
 
+mod authentication;
+mod errors;
+
 use std::collections::{BTreeMap, BTreeSet};
 
-use openapi_mcp_contract::Problem;
+use openapi_mcp_contract::{Document, Problem, below};
 use serde_json::{Value, json};
 
+use self::errors::Found;
 use crate::model::{Model, targets, text};
-use crate::openapi::{Document, below};
+use crate::openapi::unfold;
 use crate::traits::{self, DEPRECATED, Handling, INPUT, VALUES};
 
 const ONE_BUILD: &str = "give the model.json and the OpenAPI document of one `smithy build`.";
@@ -43,6 +47,12 @@ impl<'a> Owner<'a> {
     fn target(&self) -> &'a str {
         text(self.value, "target")
     }
+
+    /// The name of a member in JSON.
+    fn wire_name(&self) -> &str {
+        let name = self.get("jsonName").and_then(Value::as_str);
+        name.unwrap_or_else(|| self.id.rsplit('$').next().unwrap_or_default())
+    }
 }
 
 /// Where the traits of an owner are written.
@@ -76,16 +86,6 @@ enum Part<'p> {
     Error(&'p str, u64),
 }
 
-/// Where a response has an error.
-enum Found {
-    /// It has a body with this schema.
-    Body(String),
-    /// It has no body.
-    Bare,
-    /// The response does not have it.
-    Nowhere,
-}
-
 /// What goes through the two files.
 struct Carrier<'a> {
     model: &'a Model,
@@ -95,7 +95,7 @@ struct Carrier<'a> {
     /// The names of extensions, each with the trait it stands for.
     names: BTreeMap<String, String>,
     /// The errors that share a status with another one in some operation.
-    sharing: BTreeSet<&'a str>,
+    sharing: BTreeSet<String>,
     /// The shapes that were gone into, each with its schema.
     walked: BTreeSet<(String, String)>,
     /// The shapes and members whose traits have found their place.
@@ -178,16 +178,13 @@ impl<'a> Carrier<'a> {
             has_deprecated: false,
         };
         self.owners(&[&service], &place, "service");
+        let authentication = self.authentication(&service);
 
         let mut known = self.operations();
         let operations = targets(value, "operations");
         for operation in &operations {
             let errors = self.errors(operation, value);
-            for (id, status) in &errors {
-                if errors.values().filter(|other| *other == status).count() > 1 {
-                    self.sharing.insert(id);
-                }
-            }
+            self.sharing_of(&errors);
         }
         for operation in operations {
             let place = known.remove(name_of(operation));
@@ -195,7 +192,14 @@ impl<'a> Carrier<'a> {
                 continue;
             }
             match place {
-                Some(place) => self.operation(operation, &place, value),
+                Some(place) => {
+                    self.operation(operation, &place, value);
+                    if let (Some(owner), Some(of_service)) =
+                        (self.shape(operation), &authentication)
+                    {
+                        self.authentication_of(&owner, &place, of_service);
+                    }
+                }
                 None => self.tell(operation, "OpenAPI does not have the operation.", ONE_BUILD),
             }
         }
@@ -264,23 +268,6 @@ impl<'a> Carrier<'a> {
             return true;
         }
         false
-    }
-
-    /// The errors of an operation, its own and those of the service, with their statuses.
-    /// Both may name the same one.
-    fn errors(&self, operation: &str, service: &'a Value) -> BTreeMap<&'a str, u64> {
-        let operation = self.shape(operation);
-        let own = operation.map(|operation| targets(operation.value, "errors"));
-        own.into_iter()
-            .flatten()
-            .chain(targets(service, "errors"))
-            .filter_map(|id| {
-                let error = self.shape(id)?;
-                let status = error.get("httpError").and_then(Value::as_u64);
-                let of_client = error.get("error").and_then(Value::as_str) == Some("client");
-                Some((id, status.unwrap_or(if of_client { 400 } else { 500 })))
-            })
-            .collect()
     }
 
     fn operation(&mut self, id: &'a str, place: &str, service: &'a Value) {
@@ -384,44 +371,6 @@ impl<'a> Carrier<'a> {
             },
         };
         self.owners(&[owner], &place, "structure");
-    }
-
-    /// Finds an error in the response of its status. The plugin keeps only one of those
-    /// that share a status, unless it is told otherwise.
-    fn error_body(&self, id: &str, response: &str, body: Option<String>) -> Found {
-        let name = name_of(id);
-        let is_it = |place: &str| {
-            place
-                .strip_prefix("/components/schemas/")
-                .is_some_and(|other| {
-                    other == name || other.strip_suffix("ResponseContent") == Some(name)
-                })
-        };
-        let Some(body) = body else {
-            let description = self.openapi.text(response, "description");
-            return if description.starts_with(&format!("{name} ")) {
-                Found::Bare
-            } else {
-                Found::Nowhere
-            };
-        };
-        if is_it(&body) {
-            return Found::Body(body);
-        }
-        self.openapi
-            .items(&below(&body, "oneOf"))
-            .into_iter()
-            .map(|choice| self.openapi.resolve(&choice))
-            .find(|place| is_it(place))
-            .map_or(Found::Nowhere, Found::Body)
-    }
-
-    fn no_error(&mut self, id: &str, status: u64) {
-        self.tell(
-            id,
-            &format!("OpenAPI does not have the error under its status {status}."),
-            "set \"onErrorStatusConflict\" to \"oneOf\" for the plugin openapi in smithy-build.json, or give the error a body or a status of its own.",
-        );
     }
 
     /// Goes to a member of the input, the output or an error, wherever it stands.
@@ -544,9 +493,7 @@ impl<'a> Carrier<'a> {
 
     /// Goes to a member that is a property of the object at the place.
     fn field(&mut self, member: &Owner<'a>, object: Option<&str>) {
-        let name = member.get("jsonName").and_then(Value::as_str);
-        let name = name.unwrap_or_else(|| member.id.rsplit('$').next().unwrap_or_default());
-        let name = name.to_owned();
+        let name = member.wire_name().to_owned();
         let place = object.and_then(|object| {
             self.openapi
                 .find(&below(object, "properties"), &name)
@@ -577,7 +524,7 @@ impl<'a> Carrier<'a> {
             self.no_member(member);
             return;
         };
-        self.openapi.unfold(&place);
+        unfold(&mut self.openapi, &place);
         let schema = self.openapi.resolve(&place);
         let target = member.target();
         let kind = self.model.type_of(target);
@@ -685,8 +632,7 @@ impl<'a> Carrier<'a> {
 
     /// The choice of a union that holds the member.
     fn choice(&self, member: &Owner<'_>, schema: &str) -> Option<String> {
-        let name = member.get("jsonName").and_then(Value::as_str);
-        let name = name.unwrap_or_else(|| member.id.rsplit('$').next().unwrap_or_default());
+        let name = member.wire_name();
         self.openapi
             .items(&below(schema, "oneOf"))
             .into_iter()
@@ -761,7 +707,7 @@ impl<'a> Carrier<'a> {
                     }
                 }
                 Handling::Limit => self.limit(owner, id, value, &place.node, kind),
-                Handling::Form | Handling::Nothing => {}
+                Handling::Authentication | Handling::Form | Handling::Nothing => {}
                 Handling::Unknown => self.tell(
                     &owner.id,
                     &format!("The trait {id} is not known here, and what it says could be lost."),
@@ -797,8 +743,9 @@ impl<'a> Carrier<'a> {
 
     /// Writes the default, or holds it against what is there.
     fn default(&mut self, owner: &Owner<'_>, value: &Value, place: &str, kind: &str) {
-        // `null` says that there is none, and the plugin writes it as a value.
-        if value.is_null() {
+        // `null` says that there is none, and the plugin writes it as a value. That of a
+        // shape says nothing by itself: each member repeats it or takes it back.
+        if value.is_null() || !owner.id.contains('$') {
             self.openapi.remove(place, "default");
             return;
         }
@@ -917,7 +864,7 @@ mod tests {
     use openapi_mcp_contract::Source;
 
     use super::Carrier;
-    use crate::{model, openapi::Document};
+    use crate::{model, openapi};
 
     /// No contract that is known gets so far: this is what tells of a mistake in the
     /// ways through the document.
@@ -927,7 +874,7 @@ mod tests {
         let shapes = include_str!("../tests/refused/model.json");
         let shapes = model::read(source("model.json", shapes)).unwrap();
         let document = include_str!("../tests/refused/openapi.json");
-        let document = Document::read(source("openapi.json", document)).unwrap();
+        let document = openapi::read(source("openapi.json", document)).unwrap();
         let mut carrier = Carrier::new(("model.json", &shapes), ("openapi.json", document));
 
         carrier.service("example.library#Library");

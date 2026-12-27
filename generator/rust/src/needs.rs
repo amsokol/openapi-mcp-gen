@@ -1,0 +1,116 @@
+//! The list of the crates that the code needs.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+/// What the files of this program need beside what those of openapi-to-rust do: the name,
+/// the version, whether the default features are left out, and the features.
+const OWN: [(&str, &str, bool, &[&str]); 6] = [
+    ("async-trait", "0.1", false, &[]),
+    ("axum", "0.8", true, &["json"]),
+    ("jsonschema", "0.49", true, &[]),
+    ("rmcp", "3.17", true, &["server"]),
+    ("serde_json", "1", false, &[]),
+    ("tokio", "1", false, &["rt"]),
+];
+
+/// Takes the place of chrono: see the module `times`.
+const JIFF: (&str, &str, bool, &[&str]) = ("jiff", "1", true, &["serde", "std"]);
+
+struct Need {
+    version: String,
+    bare: bool,
+    features: BTreeSet<String>,
+}
+
+/// Joins the list of openapi-to-rust with ours.
+///
+/// # Errors
+///
+/// What of theirs cannot be read.
+pub fn needs(theirs: &str) -> Result<String, String> {
+    let unknown = |what: &str| format!("REQUIRED_DEPS.toml cannot be read: {what}");
+    let table: toml::Table = toml::from_str(theirs).map_err(|error| unknown(error.message()))?;
+    let crates = table.get("dependencies").and_then(toml::Value::as_table);
+    let mut needs: BTreeMap<String, Need> = BTreeMap::new();
+    for (name, said) in crates.into_iter().flatten() {
+        let own = said.as_table();
+        let version = own.map_or(Some(said), |own| own.get("version"));
+        let Some(version) = version.and_then(toml::Value::as_str) else {
+            return Err(unknown(&format!("`{name}` has no version")));
+        };
+        let bare = own.and_then(|own| own.get("default-features"));
+        let features = own.and_then(|own| own.get("features")?.as_array());
+        let features = features
+            .into_iter()
+            .flatten()
+            .filter_map(toml::Value::as_str);
+        let need = Need {
+            version: version.to_owned(),
+            bare: bare.and_then(toml::Value::as_bool) == Some(false),
+            features: features.map(ToOwned::to_owned).collect(),
+        };
+        needs.insert(name.clone(), need);
+    }
+    let jiff = needs.remove("chrono").map(|_| JIFF);
+    for (name, version, bare, features) in OWN.into_iter().chain(jiff) {
+        let need = needs.entry(name.to_owned()).or_insert_with(|| Need {
+            version: version.to_owned(),
+            bare,
+            features: BTreeSet::new(),
+        });
+        need.bare &= bare;
+        need.features
+            .extend(features.iter().map(ToString::to_string));
+    }
+    let mut text = String::from(
+        "# Written by openapi-mcp-rust: what the code beside it needs. Add it to your Cargo.toml.\n\n[dependencies]\n",
+    );
+    for (name, need) in needs {
+        let mut rest = String::new();
+        if need.bare {
+            rest.push_str(", default-features = false");
+        }
+        if !need.features.is_empty() {
+            let features: Vec<_> = need
+                .features
+                .iter()
+                .map(|name| format!("\"{name}\""))
+                .collect();
+            let _ = write!(rest, ", features = [{}]", features.join(", "));
+        }
+        let version = need.version;
+        let _ = if rest.is_empty() {
+            writeln!(text, "{name} = \"{version}\"")
+        } else {
+            writeln!(text, "{name} = {{ version = \"{version}\"{rest} }}")
+        };
+    }
+    Ok(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::needs;
+
+    #[test]
+    fn the_two_lists_become_one() {
+        let theirs = r#"
+            [dependencies]
+            axum = { version = "0.8", features = ["macros"] }
+            chrono = { version = "0.4", features = ["serde"] }
+            url = "2"
+        "#;
+        let expected = r#"
+axum = { version = "0.8", features = ["json", "macros"] }
+jiff = { version = "1", default-features = false, features = ["serde", "std"] }
+jsonschema = { version = "0.49", default-features = false }
+rmcp = { version = "3.17", default-features = false, features = ["server"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt"] }
+url = "2"
+"#;
+        let list = needs(theirs).unwrap();
+        assert!(list.ends_with(expected), "{list}");
+    }
+}

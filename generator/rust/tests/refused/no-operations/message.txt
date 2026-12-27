@@ -1,0 +1,5 @@
+openapi.json: #/paths
+  The document has no operations.
+  What to do: describe at least one.
+
+refused: 1 problem

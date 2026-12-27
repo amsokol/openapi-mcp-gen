@@ -1,0 +1,5 @@
+openapi-mcp-rust.toml:5:11
+  The settings cannot be read: unknown action `carry`, expected one of `pass`, `ignore`, `secret`, `read-only`, `idempotent`, `values`, `input`, or a table that says for each value where the operation can be called.
+  What to do: correct them, ARCHITECTURE.md of https://github.com/amsokol/openapi-mcp-gen names every setting.
+
+refused: 1 problem

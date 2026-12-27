@@ -10,11 +10,17 @@ min_version = "2026.12.17"
 minimum_release_age = "2d"
 # Keep exact versions, with checksums, in mise.lock.
 lockfile = true
+# A tool that is a crate is built from its source, whose checksums the registry has: a
+# program that someone else has built has none in mise.lock.
+cargo.binstall = false
 
 [tools]
 # Rust, with the components that the gate runs.
 cargo-deny = "latest"
 rust = { version = "latest", profile = "minimal", components = "clippy,rustfmt" }
+
+# Writes the types and the routes of the service: openapi-mcp-rust runs it.
+"cargo:openapi-to-rust" = "latest"
 
 # Smithy: makes OpenAPI of the contracts. smithy-lock.json beside each holds its plugins.
 smithy = "latest"
@@ -27,7 +33,7 @@ rumdl = "latest"
 shellcheck = "latest"
 
 [tasks.gen]
-description = "Write the generated files: the whole OpenAPI document of each example"
+description = "Write the generated files: the OpenAPI document and the code of each example"
 run = "bash scripts/mise/gen.sh"
 
 [tasks."gen:check"]
@@ -36,11 +42,19 @@ run = "bash scripts/mise/gen-check.sh"
 
 [tasks.fmt]
 description = "Format the Rust code in place"
-run = "cargo fmt --all"
+run = [
+  "cargo fmt --all",
+  "find generator/rust/parts -name '*.rs' ! -name mod.rs -exec rustfmt --edition 2024 {} +",
+]
 
 [tasks."fmt:rust"]
 description = "Fail on Rust code that rustfmt would change"
-run = "cargo fmt --all --check"
+# The parts of the written code are in no crate, so Cargo does not find them. mod.rs is left out: it
+# speaks of modules that stand only in what is written.
+run = [
+  "cargo fmt --all --check",
+  "find generator/rust/parts -name '*.rs' ! -name mod.rs -exec rustfmt --edition 2024 --check {} +",
+]
 
 [tasks."lint:rust"]
 description = "Lint the Rust code with clippy"

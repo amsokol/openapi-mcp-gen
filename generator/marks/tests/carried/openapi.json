@@ -83,7 +83,8 @@
                             }
                         }
                     }
-                }
+                },
+                "security": []
             }
         },
         "/books/{isbn}": {
@@ -280,7 +281,12 @@
                             }
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "smithy.api.httpApiKeyAuth": []
+                    }
+                ]
             }
         }
     },
@@ -450,6 +456,15 @@
                     "year"
                 ]
             },
+            "Cover": {
+                "type": "string",
+                "default": "paper",
+                "description": "says: enum with a default",
+                "enum": [
+                    "paper",
+                    "leather"
+                ]
+            },
             "Either": {
                 "oneOf": [
                     {
@@ -533,6 +548,26 @@
                     "noDefault": {
                         "type": "string",
                         "default": null
+                    },
+                    "cover": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Cover"
+                            },
+                            {
+                                "default": "paper"
+                            }
+                        ]
+                    },
+                    "noDefaultOfItsShape": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Cover"
+                            },
+                            {
+                                "default": null
+                            }
+                        ]
                     },
                     "word": {
                         "type": "string",
@@ -676,7 +711,25 @@
                     }
                 }
             }
+        },
+        "securitySchemes": {
+            "smithy.api.httpApiKeyAuth": {
+                "type": "apiKey",
+                "description": "API key authentication via the 'X-Card' header",
+                "name": "X-Card",
+                "in": "header"
+            },
+            "smithy.api.httpBearerAuth": {
+                "type": "http",
+                "description": "HTTP Bearer authentication",
+                "scheme": "Bearer"
+            }
         }
     },
+    "security": [
+        {
+            "smithy.api.httpBearerAuth": []
+        }
+    ],
     "x-shown": "service"
 }

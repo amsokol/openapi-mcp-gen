@@ -1,0 +1,12 @@
+document = "../openapi.json"
+output = "src/api"
+
+[marks]
+x-audit = "pass"
+x-called = { http = "http", inside = "inside" }
+x-hidden = "pass"
+x-idempotent = "idempotent"
+x-owner = "pass"
+x-readonly = "read-only"
+x-secret = "secret"
+x-weight = "pass"

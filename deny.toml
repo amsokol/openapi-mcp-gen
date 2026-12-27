@@ -15,11 +15,39 @@ ignore = []
 [licenses]
 # Permissive licences only. A crate under several passes when one of them is here.
 allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
+# Crates that the code of a server needs, and with it our examples. None of them may
+# get into the programs that we give out: see `deny` below.
+exceptions = [
+    { crate = "borrow-or-share", allow = ["MIT-0"] },
+    { crate = "foldhash", allow = ["Zlib"] },
+    { crate = "matchit", allow = ["BSD-3-Clause"] },
+]
 
 [bans]
 multiple-versions = "deny"
 wildcards = "deny"
 allow-wildcard-paths = true
+# The only crates that may bring those with an exception above. Our programs are not here.
+deny = [
+    { crate = "axum", wrappers = ["example-by-hand", "example-library"] },
+    { crate = "borrow-or-share", wrappers = ["fluent-uri"] },
+    { crate = "fluent-uri", wrappers = ["referencing"] },
+    { crate = "foldhash", wrappers = ["hashbrown"] },
+    { crate = "hashbrown", wrappers = ["indexmap", "referencing"] },
+    { crate = "indexmap", wrappers = ["rmcp"] },
+    { crate = "jsonschema", wrappers = ["example-by-hand", "example-library"] },
+    { crate = "matchit", wrappers = ["axum"] },
+    { crate = "referencing", wrappers = ["jsonschema"] },
+    { crate = "rmcp", wrappers = ["example-by-hand", "example-library"] },
+]
+# Old versions that crates of others still ask for, all by way of the examples.
+skip = [
+    { crate = "getrandom@0.3", reason = "jsonschema asks for it, the rest for 0.4" },
+    { crate = "r-efi@5", reason = "getrandom 0.3 asks for it" },
+    { crate = "syn@2", reason = "macros of others ask for it" },
+    { crate = "windows-link@0.2", reason = "windows-sys 0.61 asks for it" },
+    { crate = "windows-sys@0.61", reason = "mio and socket2 ask for it" },
+]
 
 [sources]
 unknown-registry = "deny"

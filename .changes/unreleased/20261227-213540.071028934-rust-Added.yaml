@@ -1,0 +1,4 @@
+project: rust
+kind: Added
+body: The logic gets the defaults of the document and can ask who has called.
+time: 2026-12-27T21:35:40.071028934+01:00

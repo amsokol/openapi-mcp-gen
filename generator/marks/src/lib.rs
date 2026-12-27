@@ -19,7 +19,7 @@ use openapi_mcp_contract::{Problem, Refusal, Source};
 ///
 /// A [`Refusal`] with everything that was found, not only the first of it.
 pub fn complete(model: Source<'_>, openapi: Source<'_>, service: &str) -> Result<String, Refusal> {
-    let read = (model::read(model), openapi::Document::read(openapi));
+    let read = (model::read(model), openapi::read(openapi));
     let (shapes, document) = match read {
         (Ok(shapes), Ok(document)) => (shapes, document),
         (shapes, document) => {

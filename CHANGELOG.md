@@ -29,6 +29,7 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 ### Added
 
 - An example: the contract of a library that lends books, with marks for who may call an operation and where, and the whole OpenAPI document of it.
+- The library that lends books is a program in Rust, which answers over HTTP and over MCP from one process. A second example is made from a document that was written by hand.
 
 ### Internal
 

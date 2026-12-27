@@ -150,7 +150,11 @@
         },
         "example.library#Moving": {
             "type": "structure",
-            "members": {},
+            "members": {
+                "message": {
+                    "target": "smithy.api#String"
+                }
+            },
             "traits": {
                 "smithy.api#error": "client",
                 "smithy.api#httpError": 503

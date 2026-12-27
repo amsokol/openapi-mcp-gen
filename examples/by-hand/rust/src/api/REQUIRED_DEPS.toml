@@ -1,0 +1,15 @@
+# Written by openapi-mcp-rust: what the code beside it needs. Add it to your Cargo.toml.
+
+[dependencies]
+async-trait = "0.1"
+axum = { version = "0.8", default-features = false, features = ["json"] }
+http-body-util = "0.1"
+jiff = { version = "1", default-features = false, features = ["serde", "std"] }
+jsonschema = { version = "0.49", default-features = false }
+mime = "0.3"
+rmcp = { version = "3.17", default-features = false, features = ["server"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+tokio = { version = "1", features = ["rt"] }
+url = "2"

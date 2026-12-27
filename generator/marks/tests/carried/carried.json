@@ -58,7 +58,10 @@
         "x-deprecated": { "message": "The library never closes." }
     },
 
-    "/paths/~1books~1{isbn}/get": { "x-readonly": true },
+    "/paths/~1books~1{isbn}/get": {
+        "x-readonly": true,
+        "security": [{ "smithy.api.httpBearerAuth": [] }, {}]
+    },
     "/paths/~1books~1{isbn}/get/parameters/0/schema": { "x-mark": "string" },
     "/paths/~1books~1{isbn}/get/responses/423": {
         "description": "says: error of the operation and of the service, without a body",
@@ -163,6 +166,16 @@
     "/components/schemas/Everything/properties/blob": { "format": "byte", "contentEncoding": "base64" },
     "/components/schemas/Everything/properties/byte": { "minimum": -128, "maximum": 127 },
     "/components/schemas/Everything/properties/noDefault": { "default": null },
+    "/components/schemas/Cover": { "default": null },
+    "/components/schemas/Everything/properties/cover": {
+        "allOf": null,
+        "$ref": "#/components/schemas/Cover",
+        "default": "paper"
+    },
+    "/components/schemas/Everything/properties/noDefaultOfItsShape": {
+        "allOf": null,
+        "$ref": "#/components/schemas/Cover"
+    },
     "/components/schemas/Everything/properties/short": { "minimum": -32768, "maximum": 32767 },
 
     "/components/schemas/UnpaidResponseContent": { "x-mark": "error of another namespace" },

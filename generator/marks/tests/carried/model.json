@@ -350,6 +350,9 @@
                 "target": "smithy.api#Unit"
             },
             "traits": {
+                "smithy.api#auth": [
+                    "smithy.api#httpApiKeyAuth"
+                ],
                 "smithy.api#http": {
                     "method": "POST",
                     "uri": "/close",
@@ -379,6 +382,27 @@
                     "min": 1,
                     "max": 100
                 }
+            }
+        },
+        "example.library#Cover": {
+            "type": "enum",
+            "members": {
+                "PAPER": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "paper"
+                    }
+                },
+                "LEATHER": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "leather"
+                    }
+                }
+            },
+            "traits": {
+                "smithy.api#default": "paper",
+                "smithy.api#documentation": "says: enum with a default"
             }
         },
         "example.library#Either": {
@@ -470,6 +494,18 @@
                         "smithy.api#required": {}
                     }
                 },
+                "cover": {
+                    "target": "example.library#Cover",
+                    "traits": {
+                        "smithy.api#default": "paper"
+                    }
+                },
+                "noDefaultOfItsShape": {
+                    "target": "example.library#Cover",
+                    "traits": {
+                        "smithy.api#default": null
+                    }
+                },
                 "word": {
                     "target": "example.library#Word",
                     "traits": {
@@ -488,6 +524,7 @@
                 "target": "example.library#FindBooksOutput"
             },
             "traits": {
+                "smithy.api#auth": [],
                 "smithy.api#http": {
                     "method": "GET",
                     "uri": "/books"
@@ -586,6 +623,7 @@
                     "method": "GET",
                     "uri": "/books/{isbn}"
                 },
+                "smithy.api#optionalAuth": {},
                 "smithy.api#readonly": {}
             }
         },
@@ -667,11 +705,19 @@
                 "aws.protocols#restJson1": {},
                 "example.library#mark": "service",
                 "example.library#shown": "service",
+                "smithy.api#auth": [
+                    "smithy.api#httpBearerAuth"
+                ],
                 "smithy.api#deprecated": {},
                 "smithy.api#documentation": "says: service",
                 "smithy.api#externalDocumentation": {
                     "Home": "https://example.com/library"
                 },
+                "smithy.api#httpApiKeyAuth": {
+                    "name": "X-Card",
+                    "in": "header"
+                },
+                "smithy.api#httpBearerAuth": {},
                 "smithy.api#tags": [
                     "public"
                 ],
