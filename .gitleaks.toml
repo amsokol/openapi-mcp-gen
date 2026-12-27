@@ -1,0 +1,7 @@
+# The rules of gitleaks as they come, but for the folders that git ignores.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "What the tools build and keep, never committed"
+paths = ['''(^|/)target/''', '''(^|/)\.git/''', '''(^|/)\.rumdl_cache/''']

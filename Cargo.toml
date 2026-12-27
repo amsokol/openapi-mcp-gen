@@ -1,0 +1,35 @@
+[workspace]
+members = ["generator/contract", "generator/marks"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+repository = "https://github.com/amsokol/openapi-mcp-gen"
+rust-version = "1.101"
+
+[workspace.dependencies]
+openapi-mcp-contract = { path = "generator/contract" }
+
+clap = { version = "4.6.10", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
+# The digits of the numbers stay as they are in the file. The keys do not: keeping their
+# order brings a crate under another licence, and no generator goes by it.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+warnings = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+expect_used = "deny"
+panic = "deny"
+pedantic = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+
+# A dependency that a manifest names and no target uses.
+[workspace.lints.cargo]
+unused_dependencies = "deny"

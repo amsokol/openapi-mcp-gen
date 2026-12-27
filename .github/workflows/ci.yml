@@ -1,0 +1,64 @@
+# Every pull request and every commit of main runs `mise run gate`, the same
+# command that runs before a commit.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request stops the run of the one before; each commit of
+  # main is checked to the end.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  # The checksum of the linux-x64 program, from SHASUMS256.txt of the release.
+  MISE_VERSION: 2026.12.17
+  MISE_SHA256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The search for secrets reads every commit, the check of records the new ones.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install mise
+        run: |
+          mkdir -p "$RUNNER_TEMP/mise"
+          curl -fsSL -o "$RUNNER_TEMP/mise/mise" \
+            "https://github.com/jdx/mise/releases/download/v$MISE_VERSION/mise-v$MISE_VERSION-linux-x64"
+          echo "$MISE_SHA256  $RUNNER_TEMP/mise/mise" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/mise/mise"
+          echo "$RUNNER_TEMP/mise" >> "$GITHUB_PATH"
+
+      - name: Install the tools
+        env:
+          # Lifts the limit of GitHub on downloads of releases.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mise trust
+          mise install --locked
+
+      - name: Gate
+        env:
+          # The commits after this one need a record of their change. A pull request is
+          # checked out as its merge, whose first parent is the branch it goes to.
+          CHANGES_SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: mise run gate

@@ -1,0 +1,20 @@
+# Versions of dependencies
+
+Take the **newest release that is at least 2 days old**: of crates, tools, actions of GitHub and anything else that is downloaded by version. A forged release, or one from a stolen account, is usually found within days.
+
+- **Tools:** `mise.toml` says `latest`, `minimum_release_age` keeps young releases out, `mise.lock` holds the exact version, with a checksum for each system the tool is made for; that of Rust is left to rustup, which brings it. After a change of `mise.toml` run `mise lock`. mise does not hold back a version that is written out exactly: check its age yourself.
+- **Crates:** Cargo refuses young releases itself, by `.cargo/config.toml`. Never lower the number and never override it. It lets a release pass whose time the registry does not tell, so read `git diff Cargo.lock` after every update.
+- **Actions of GitHub:** the full hash of the commit, with the version in a comment. mise in the workflow has its version and its checksum.
+- **If the newest allowed versions do not work together,** say so and let the owner decide.
+
+A new crate is a choice too: take one only if it saves more than it costs, and from the licences in `deny.toml`. Another licence is the owner's decision.
+
+## A fix of a vulnerability does not wait
+
+It may be taken inside the 2 days when `mise run deny:rust` fails on the vulnerability, or its advisory is about the way we use the tool, and no older release has the fix. First check, and tell the owner what you checked:
+
+1. An advisory of RustSec, of GitHub or of the project itself names the vulnerability and this release.
+2. The release is of the project we depend on, not of a fork or of a name that looks like it.
+3. The difference from the version we have is what the fix needs: no new dependency, no new access to the network, no code that nobody can read.
+
+If one of these fails, do not take it. Take only that one release, and write down next to it why it is so young.

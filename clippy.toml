@@ -1,0 +1,4 @@
+# A test says what went wrong by failing: .claude/rules/rust.md.
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true

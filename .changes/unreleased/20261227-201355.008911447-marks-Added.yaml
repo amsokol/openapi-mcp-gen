@@ -1,0 +1,4 @@
+project: marks
+kind: Added
+body: 'The program `smithy-openapi-marks` completes the OpenAPI document that Smithy makes of a contract: it writes in the marks of the contract, `@readonly`, `@idempotent`, `@sensitive`, and the descriptions, titles and defaults that the plugin of Smithy leaves out, or stops and says what has no place.'
+time: 2026-12-27T20:13:55.008911447+01:00

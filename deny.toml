@@ -1,0 +1,27 @@
+# cargo-deny over Cargo.lock: known vulnerabilities, licences, crates in two
+# versions, and where crates come from. `mise run deny:rust` runs it and needs the
+# network for the database of vulnerabilities.
+
+[graph]
+all-features = true
+
+[advisories]
+# A vulnerability always fails; an unmaintained crate only when ours use it directly.
+unmaintained = "workspace"
+# Only while a fix cannot be taken yet, each with its reason:
+# .claude/rules/dependency-quarantine.md.
+ignore = []
+
+[licenses]
+# Permissive licences only. A crate under several passes when one of them is here.
+allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "example.library#Library": { "type": "service", "version": "1" }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "smithy": "2",
+  "shapes": {
+    "example.library#Library": { "type": "service", "version": "1" }
+  }
+}
