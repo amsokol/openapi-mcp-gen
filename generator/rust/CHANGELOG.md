@@ -38,6 +38,10 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 - Ready programs in the releases on GitHub, for Linux and Windows on x64 and arm64 and for macOS on arm64. They need no library that has to be installed, and mise can install them.
 - The code works with `jsonschema` 0.67, though openapi-to-rust asks for the older 0.49. The list of crates that it needs names the new one.
 
+### Fixed
+
+- The program can be built on Windows.
+
 ### Internal
 
 - `--version` tells the version of the program alone, without that of the library inside it.

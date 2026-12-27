@@ -1,5 +1,10 @@
 name: mise
-description: Installs mise, held to one version and its checksums
+description: Installs mise, held to one version and its checksums, and the tools of mise.toml
+
+inputs:
+  tools:
+    description: Whether to install the tools too
+    default: "true"
 
 runs:
   using: composite
@@ -24,8 +29,39 @@ runs:
         cd "$RUNNER_TEMP/mise"
         curl -fsSL --retry 3 -o "mise$end" \
           "https://github.com/jdx/mise/releases/download/v$VERSION/mise-v$VERSION-$file"
-        # Windows has the one, an older macOS only the other.
-        if command -v sha256sum >/dev/null; then check=(sha256sum -c); else check=(shasum -a 256 -c); fi
+        # Windows has no shasum, and the sha256sum of macOS does not read what is piped to it.
+        if command -v shasum >/dev/null; then check=(shasum -a 256 -c); else check=(sha256sum -c); fi
         echo "$sum  mise$end" | "${check[@]}"
         chmod +x "mise$end"
         echo "$RUNNER_TEMP/mise" >> "$GITHUB_PATH"
+
+    # openapi-to-rust is built from its source, which takes minutes, so it is kept for the
+    # next run. A release takes nothing from there: it builds all of it anew.
+    - name: Look for openapi-to-rust of an earlier run
+      id: kept
+      if: inputs.tools == 'true' && github.ref_type != 'tag'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: openapi-to-rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.lock') }}
+        path: |
+          ~/.local/share/mise/installs/cargo-openapi-to-rust
+          ~/AppData/Local/mise/installs/cargo-openapi-to-rust
+
+    - name: Install the tools
+      if: inputs.tools == 'true'
+      shell: bash
+      env:
+        # Lifts the limit of GitHub on downloads of releases.
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        mise trust
+        mise install --locked
+
+    - name: Keep openapi-to-rust for the next run
+      if: inputs.tools == 'true' && github.ref_type != 'tag' && steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: ${{ steps.kept.outputs.cache-primary-key }}
+        path: |
+          ~/.local/share/mise/installs/cargo-openapi-to-rust
+          ~/AppData/Local/mise/installs/cargo-openapi-to-rust

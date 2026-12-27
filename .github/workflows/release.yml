@@ -74,15 +74,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install mise
+      - name: Install mise and the tools
         uses: ./.github/actions/mise
-
-      - name: Install the tools
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          mise trust
-          mise install --locked
 
       - name: Test
         run: mise exec -- cargo test --workspace --locked
@@ -188,6 +181,8 @@ jobs:
 
       - name: Install mise
         uses: ./.github/actions/mise
+        with:
+          tools: false
 
       - name: Install the program as a user does
         env:

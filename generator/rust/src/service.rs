@@ -126,9 +126,13 @@ struct Temporary(PathBuf);
 impl Temporary {
     fn new(name: &str) -> io::Result<Self> {
         let path = env::temp_dir().join(format!("openapi-mcp-rust-{}-{name}", process::id()));
-        let mut builder = fs::DirBuilder::new();
+        let builder = fs::DirBuilder::new();
         #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        let builder = {
+            let mut builder = builder;
+            std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+            builder
+        };
         // Not that of somebody else: a folder that is there already is an error.
         builder.create(&path)?;
         Ok(Self(path))
