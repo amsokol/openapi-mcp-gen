@@ -1,4 +1,0 @@
-project: rust
-kind: Internal
-body: '`--version` tells the version of the program alone, without that of the library inside it.'
-time: 2026-12-27T23:05:32.496630325+01:00

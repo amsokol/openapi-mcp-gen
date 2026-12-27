@@ -1,4 +1,0 @@
-project: rust
-kind: Added
-body: '`openapi-mcp-rust generate` writes a module in Rust from an OpenAPI 3.1 document in JSON: the types, the interface and the HTTP routes of openapi-to-rust, and beside them the tools of MCP, which call the same logic in the same process.'
-time: 2026-12-27T21:35:39.645068296+01:00

@@ -1,4 +1,0 @@
-project: rust
-kind: Added
-body: A `Guard` of the program is asked before each call, the same over HTTP and MCP, and a client sees only the tools that it may call.
-time: 2026-12-27T21:35:39.871550452+01:00

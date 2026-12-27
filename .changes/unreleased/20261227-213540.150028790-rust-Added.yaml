@@ -1,4 +1,0 @@
-project: rust
-kind: Added
-body: Times have the types of `jiff`, since `chrono` is no longer maintained.
-time: 2026-12-27T21:35:40.15002879+01:00

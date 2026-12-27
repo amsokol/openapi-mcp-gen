@@ -1,4 +1,0 @@
-project: rust
-kind: Added
-body: 'The settings say what is done with each key of the document that begins with `x-`: it can decide where an operation can be called, hide a secret, give a hint, or be handed to the program. One that is not named stops the program.'
-time: 2026-12-27T21:35:40.004110186+01:00
