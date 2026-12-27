@@ -44,9 +44,9 @@ An extra beside the generator itself. It comes first because the example is writ
 How it goes is in [The releases](ARCHITECTURE.md#the-releases).
 
 - [x] `mise run release`: the version and the changelog of one program from the records of changes.
-- [ ] The workflow, the five files with checksums and attestations, and the rehearsal.
-- [ ] `openapi-mcp-rust` 0.1.0, and mise installs it in another repository.
-- [ ] `smithy-openapi-marks` 0.1.0, the same way.
+- [x] The workflow, the five files with checksums and attestations, and the rehearsal.
+- [x] `openapi-mcp-rust` 0.1.0, and mise installs it in another repository.
+- [x] `smithy-openapi-marks` 0.1.0, the same way.
 - [x] _Decide:_ mise takes the programs from the releases on GitHub, by tag. crates.io comes [later](#6-cratesio).
 
 ## 4. Go
