@@ -30,7 +30,7 @@ flowchart TD
 
 Yellow is generated, green is what you write.
 
-**Status: early.** `openapi-mcp-rust` works for Rust, Go comes later. There is no release yet. What comes when is in [ROADMAP.md](ROADMAP.md), how it works and why in [ARCHITECTURE.md](ARCHITECTURE.md).
+**Status: early.** `openapi-mcp-rust` works for Rust, Go comes later. Until its first release is there, build it from the source: `cargo install --locked --git https://github.com/amsokol/openapi-mcp-gen openapi-mcp-rust`. What comes when is in [ROADMAP.md](ROADMAP.md), how it works and why in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## What you get
 
@@ -47,12 +47,22 @@ Between the document and the code nothing is written by hand. By hand you write 
 
 You need Rust and an [OpenAPI 3.1 document in JSON](ARCHITECTURE.md#what-is-not-taken).
 
-1. Install both programs:
+1. Install both programs. With [mise](https://mise.jdx.dev/getting-started.html) write this into `mise.toml` and run `mise install`:
 
-   ```bash
-   cargo install --locked openapi-to-rust@0.26.0
-   cargo install --locked --git https://github.com/amsokol/openapi-mcp-gen openapi-mcp-rust
+   ```toml
+   [tool_alias]
+   openapi-mcp-rust = "github:amsokol/openapi-mcp-gen"
+
+   [tools]
+   rust = "latest"
+   "cargo:openapi-to-rust" = "0.26.0"
+
+   [tools.openapi-mcp-rust]
+   version_prefix = "openapi-mcp-rust-v"
+   version = "0.1.0"
    ```
+
+   Without mise take the file for your system from the [releases](https://github.com/amsokol/openapi-mcp-gen/releases), and run `cargo install --locked openapi-to-rust@0.26.0`. On macOS fetch the file with `curl`: one that a browser has fetched is held back, since it is not signed.
 
 2. Write `openapi-mcp-rust.toml` beside your `Cargo.toml`. Every key of the document that begins with `x-` has to be named, or the program stops: [what can be done with one](ARCHITECTURE.md#the-settings).
 
@@ -100,17 +110,25 @@ This part is an extra. You do not need it when you write OpenAPI yourself.
 
 [Smithy](https://smithy.io/) makes an OpenAPI document of a contract with its plugin `openapi`. But the plugin drops a part of the contract and says nothing: your own marks, such as who may call an operation, `@readonly`, many descriptions, some defaults. `smithy-openapi-marks` writes them in, or stops and says what has no place. [What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses) has the whole list.
 
-1. In `smithy-build.json` name the plugin `openapi` with the [settings that it needs](ARCHITECTURE.md#the-settings-of-smithy).
-2. Run `smithy build`.
-3. Complete the document:
+1. Install the program. It has no release yet:
 
-```bash
-smithy-openapi-marks \
-  --model build/smithy/server/model/model.json \
-  --openapi build/smithy/server/openapi/Library.openapi.json \
-  --service 'example.library#Library' \
-  --output openapi.json
-```
+   ```bash
+   cargo install --locked --git https://github.com/amsokol/openapi-mcp-gen smithy-openapi-marks
+   ```
+
+2. In `smithy-build.json` name the plugin `openapi` with the [settings that it needs](ARCHITECTURE.md#the-settings-of-smithy).
+
+3. Run `smithy build`.
+
+4. Complete the document:
+
+   ```bash
+   smithy-openapi-marks \
+     --model build/smithy/server/model/model.json \
+     --openapi build/smithy/server/openapi/Library.openapi.json \
+     --service 'example.library#Library' \
+     --output openapi.json
+   ```
 
 To see it work here, install [mise](https://mise.jdx.dev/getting-started.html), activate it in your shell, and run:
 

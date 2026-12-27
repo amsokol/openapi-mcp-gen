@@ -100,6 +100,18 @@ run = 'changie merge -u "## Unreleased"'
 description = "Fail when a change has no record, or a CHANGELOG.md is not what the records give"
 run = "bash scripts/mise/changelog-check.sh"
 
+[tasks.release]
+description = "Make a version of a program ready: mise run release -- <changelog> [<version>]"
+run = "bash scripts/mise/release.sh"
+
+[tasks."release:check"]
+description = "Fail when a tag cannot be released: mise run release:check -- <tag or program>"
+run = "bash scripts/mise/release-check.sh"
+
+[tasks."release:build"]
+description = "Build, try and pack a program for this system: mise run release:build -- <program>"
+run = "bash scripts/mise/release-build.sh"
+
 [tasks.gate]
 description = "The gate before a commit: every check"
 depends = [

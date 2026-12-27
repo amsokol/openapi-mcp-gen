@@ -36,14 +36,13 @@ deny = [
     { crate = "hashbrown", wrappers = ["indexmap", "referencing"] },
     { crate = "indexmap", wrappers = ["rmcp"] },
     { crate = "jsonschema", wrappers = ["example-by-hand", "example-library"] },
+    { crate = "jsonschema-graph", wrappers = ["jsonschema"] },
     { crate = "matchit", wrappers = ["axum"] },
-    { crate = "referencing", wrappers = ["jsonschema"] },
+    { crate = "referencing", wrappers = ["jsonschema", "jsonschema-graph"] },
     { crate = "rmcp", wrappers = ["example-by-hand", "example-library"] },
 ]
 # Old versions that crates of others still ask for, all by way of the examples.
 skip = [
-    { crate = "getrandom@0.3", reason = "jsonschema asks for it, the rest for 0.4" },
-    { crate = "r-efi@5", reason = "getrandom 0.3 asks for it" },
     { crate = "syn@2", reason = "macros of others ask for it" },
     { crate = "windows-link@0.2", reason = "windows-sys 0.61 asks for it" },
     { crate = "windows-sys@0.61", reason = "mio and socket2 ask for it" },

@@ -23,10 +23,6 @@ pub use report::Report;
 pub use tools::{Header, Tool};
 pub use walk::{Kind, is_mark, parts};
 
-/// The version of this library. A program names it beside its own, since two programs
-/// with different ones may read a contract differently.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 /// A text to read, and the name by which messages speak of it.
 #[derive(Clone, Copy, Debug)]
 pub struct Source<'a> {

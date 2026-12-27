@@ -1,0 +1,4 @@
+project: rust
+kind: Added
+body: The code works with `jsonschema` 0.67, though openapi-to-rust asks for the older 0.49. The list of crates that it needs names the new one.
+time: 2026-12-27T23:05:32.405106711+01:00

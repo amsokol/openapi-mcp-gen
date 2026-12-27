@@ -124,6 +124,7 @@ The program stops and says what to do:
 | takes a parameter whose schema is a reference to a number for a text        | it gets a copy of the document with the schema itself in that place             |
 | gives some marks a meaning of its own, such as that of `pattern` to `x-pattern` | its copy has no marks but `x-enum-varnames` and `x-enum-descriptions`       |
 | makes a route of every operation                                            | the routes of those that are not open over HTTP are taken out                   |
+| asks for `jsonschema` 0.49, for which it writes its code                    | the list of crates has 0.67, with many bugs mended: the code works with it too  |
 | writes times with `chrono`, which [is no longer maintained][chrono]         | `jiff` takes its place, the crate that the author of `chrono` recommends        |
 
 Both write times as RFC 3339 has them, but `jiff` leaves out the zeros at the end of a fraction: `.5Z`, not `.500Z`.
@@ -213,7 +214,7 @@ After the walk through both files a second one goes through the contract alone a
 .cargo/      settings of Cargo: the quarantine of crates
 .changes/    a record of each change; the changelogs are built from them
 .claude/     rules for whoever writes the code, person or agent
-.github/     the workflow that runs the gate
+.github/     the workflows: the gate, and the releases
 examples/    contracts made up to show and to test the programs, each with its OpenAPI document and
              a program made from it
 generator/   the programs, and the library they stand on
@@ -227,13 +228,21 @@ generator/rust/       the crate openapi-mcp-rust; parts/ holds the files that ar
 generator/go/         the crate openapi-mcp-go, made with its first code
 ```
 
-Every program is written in Rust, whatever it writes. The library holds what has to be the same in all of them, and `--version` names it beside the program.
+Every program is written in Rust, whatever it writes. The library holds what has to be the same in all of them. It has no version of its own that anybody sees: a change in it stands in the changelog of every program.
 
 ## The releases
 
-Not built yet. Each program is released by itself, by one workflow of GitHub.
+Each program is released by itself, by [one workflow](.github/workflows/release.yml) of GitHub.
 
-- **A tag starts it** and names the program and the version: `smithy-openapi-marks-v0.1.0`. Started by hand, the workflow is a rehearsal that does all but publish.
-- **First the checks:** the tag stands on `main` and agrees with the version and the changelog of the program, and the gate passes.
-- **Five files and their checksums:** Linux on x64 and arm64, macOS on arm64, Windows on x64 and arm64.
-- **Another repository takes the ready program with mise,** by an exact version and with a checksum.
+1. **`mise run release -- rust 0.1.0`** sets the version and makes its part of the changelog from the records of changes. That is a commit of its own on `main`.
+2. **A rehearsal:** the workflow, started by hand for a program, does all of the below but publish and install.
+3. **A tag starts the release** and names the program and the version: `openapi-mcp-rust-v0.1.0`.
+
+What the workflow does:
+
+- **It checks first:** the tag stands on `main` and agrees with the version and the changelog of the program, and the gate passes.
+- **It builds five files,** each on a machine of that system: Linux on x64 and arm64, macOS on arm64, Windows on x64 and arm64. There the tests run, and the ready program is tried. `openapi-mcp-rust` checks the code of the examples, so every system writes the same bytes.
+- **It publishes** the files with their checksums and with attestations of GitHub, which say from which commit they were built. What is published cannot be changed any more: the repository has immutable releases.
+- **It installs the program** from the release on each system with mise, as a user does.
+
+A program needs no library that has to be installed. For Linux it is built with musl and needs none at all, so it runs on every distribution. For Windows and macOS it needs only what is a part of the system.

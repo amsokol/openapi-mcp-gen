@@ -36,6 +36,18 @@ fn folder(name: &str) -> io::Result<PathBuf> {
 }
 
 #[test]
+fn the_version_is_that_of_the_program() {
+    let output = Command::new(env!("CARGO_BIN_EXE_openapi-mcp-rust"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        concat!("openapi-mcp-rust ", env!("CARGO_PKG_VERSION"), "\n")
+    );
+}
+
+#[test]
 fn settings_that_are_not_there_are_named() {
     let output = run("generate", &cases().join("nothing.toml")).unwrap();
     assert_eq!(output.status.code(), Some(2));

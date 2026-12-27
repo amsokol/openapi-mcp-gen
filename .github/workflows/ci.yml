@@ -1,11 +1,12 @@
 # Every pull request and every commit of main runs `mise run gate`, the same
-# command that runs before a commit.
+# command that runs before a commit. A release runs it too: release.yml.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -16,11 +17,6 @@ concurrency:
   # main is checked to the end.
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
-
-env:
-  # The checksum of the linux-x64 program, from SHASUMS256.txt of the release.
-  MISE_VERSION: 2026.12.17
-  MISE_SHA256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
 
 defaults:
   run:
@@ -40,13 +36,7 @@ jobs:
           persist-credentials: false
 
       - name: Install mise
-        run: |
-          mkdir -p "$RUNNER_TEMP/mise"
-          curl -fsSL -o "$RUNNER_TEMP/mise/mise" \
-            "https://github.com/jdx/mise/releases/download/v$MISE_VERSION/mise-v$MISE_VERSION-linux-x64"
-          echo "$MISE_SHA256  $RUNNER_TEMP/mise/mise" | sha256sum --check
-          chmod +x "$RUNNER_TEMP/mise/mise"
-          echo "$RUNNER_TEMP/mise" >> "$GITHUB_PATH"
+        uses: ./.github/actions/mise
 
       - name: Install the tools
         env:

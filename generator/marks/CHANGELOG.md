@@ -38,3 +38,7 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 ### Fixed
 
 - The default of a shape no longer reaches a member that takes it back with `= null`.
+
+### Internal
+
+- `--version` tells the version of the program alone, without that of the library inside it.

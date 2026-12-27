@@ -779,14 +779,18 @@ fn a_limit_that_nothing_checks_is_refused() {
         format!(
             "openapi.json: #/components/schemas/Book\n  \
              Rust does not take the pattern `{pattern}`, and nothing would check it.\n  \
-             What to do: write it without looking ahead or back, and without references to a \
-             group.\n\n\
+             What to do: write a simpler one, without looking ahead or back and without \
+             references to a group.\n\n\
              refused: 1 problem"
         )
     };
     let ahead = "^(?!the)[a-z]+$";
-    let text = json!({ "type": "string", "pattern": ahead });
-    assert_eq!(said(&text).unwrap_err(), pattern(ahead));
+    // The next two are fine for Rust, but not as the check reads them, and the last one is too
+    // large. With one of them a program would answer no request at all.
+    for odd in [ahead, "^[a--b]$", r"^\a$", r"^(\w{1000}){1000}$"] {
+        let text = json!({ "type": "string", "pattern": odd });
+        assert_eq!(said(&text).unwrap_err(), pattern(odd));
+    }
     let names = json!({ "type": "object", "patternProperties": { ahead: {}, "^[a-z]+$": {} } });
     assert_eq!(said(&names).unwrap_err(), pattern(ahead));
 

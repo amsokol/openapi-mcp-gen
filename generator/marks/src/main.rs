@@ -3,20 +3,10 @@
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::LazyLock;
 
 use clap::Parser;
 use openapi_mcp_contract::{Source, read, tell};
 use smithy_openapi_marks::complete;
-
-/// The common library is named too: it decides how a file is read.
-static VERSION: LazyLock<String> = LazyLock::new(|| {
-    format!(
-        "{}, openapi-mcp-contract {}",
-        env!("CARGO_PKG_VERSION"),
-        openapi_mcp_contract::VERSION
-    )
-});
 
 /// Completes the document that the plugin openapi of Smithy writes: carries into it the
 /// marks, the descriptions and the defaults that the plugin leaves out.
@@ -25,7 +15,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
 /// and then nothing is written, and 2 when the program cannot do its work, such as
 /// when a file cannot be read.
 #[derive(Parser)]
-#[command(version = VERSION.as_str())]
+#[command(version)]
 struct Arguments {
     /// The model.json that `smithy build` writes.
     #[arg(long, value_name = "FILE")]

@@ -136,6 +136,7 @@ impl NotesApi for Room {
 
     async fn get_note(&self, id: i64) -> GetNoteResponse {
         let note = Note {
+            answer_to: None,
             colours: None,
             from: None,
             is_loud: None,
@@ -272,6 +273,29 @@ async fn a_list_can_be_the_body_and_a_body_can_be_left_out() -> Checked {
     assert_eq!(room.last(), "null");
     let refused = call(&room, "add_notes", json!({ "body": [] })).await?;
     assert!(text(&refused).contains("min_items"), "{}", text(&refused));
+    Ok(())
+}
+
+/// The check knows some formats only when it is built with them.
+#[tokio::test]
+async fn a_format_is_looked_at_over_both() -> Checked {
+    let room = Room::default();
+    let address = http(&room).await?;
+    for (mail, status) in [("jürgen@bücher.example", 204), ("nonsense", 422)] {
+        let body = json!([{ "answer-to": mail, "text": "" }]);
+        let answer = reqwest::Client::new()
+            .post(format!("{address}/notes"))
+            .json(&body)
+            .send()
+            .await?;
+        assert_eq!(answer.status(), status);
+        let result = call(&room, "add_notes", json!({ "body": body })).await?;
+        assert!(
+            text(&result).starts_with(&status.to_string()),
+            "{}",
+            text(&result)
+        );
+    }
     Ok(())
 }
 

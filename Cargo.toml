@@ -23,12 +23,13 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "json
 clap = { version = "4.6.10", features = ["derive"] }
 http-body-util = "0.1.5"
 jiff = { version = "1.1.1", default-features = false, features = ["serde", "std"] }
-jsonschema = { version = "0.49.9", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false, features = ["idna"] }
+jsonschema-regex = "0.67.0"
 mime = "0.3.18"
 prettyplease = "0.3.1"
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 quote = "1.0.47"
-regex-syntax = "0.8.12"
+regex = "1.13.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
 rmcp = { version = "3.17.0", default-features = false, features = ["server"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -56,3 +57,10 @@ unwrap_used = "deny"
 # A dependency that a manifest names and no target uses.
 [workspace.lints.cargo]
 unused_dependencies = "deny"
+
+# What is given out: small, and with nothing in it that only a debugger reads. That it needs no
+# library of the system is said by the target: scripts/mise/release-build.sh.
+[profile.release]
+codegen-units = 1
+lto = "fat"
+strip = "symbols"

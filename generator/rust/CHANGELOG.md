@@ -35,3 +35,9 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 - The logic gets the defaults of the document and can ask who has called.
 - Times have the types of `jiff`, since `chrono` is no longer maintained.
 - Nothing of the document is lost in silence: a limit, a default, a type of a body or a name that the code cannot carry stops the program, which tells the place in the document and what to do.
+- Ready programs in the releases on GitHub, for Linux and Windows on x64 and arm64 and for macOS on arm64. They need no library that has to be installed, and mise can install them.
+- The code works with `jsonschema` 0.67, though openapi-to-rust asks for the older 0.49. The list of crates that it needs names the new one.
+
+### Internal
+
+- `--version` tells the version of the program alone, without that of the library inside it.

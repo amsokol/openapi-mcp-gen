@@ -4,11 +4,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 /// What the files of this program need beside what those of openapi-to-rust do: the name,
-/// the version, whether the default features are left out, and the features.
+/// the version, whether the default features are left out, and the features. The version of
+/// `jsonschema` is that of `jsonschema-regex` in the `Cargo.toml` at the root, by which the
+/// patterns are looked at. Without `idna` two formats would not be checked.
 const OWN: [(&str, &str, bool, &[&str]); 6] = [
     ("async-trait", "0.1", false, &[]),
     ("axum", "0.8", true, &["json"]),
-    ("jsonschema", "0.49", true, &[]),
+    ("jsonschema", "0.67", true, &["idna"]),
     ("rmcp", "3.17", true, &["server"]),
     ("serde_json", "1", false, &[]),
     ("tokio", "1", false, &["rt"]),
@@ -53,6 +55,9 @@ pub fn needs(theirs: &str) -> Result<String, String> {
         needs.insert(name.clone(), need);
     }
     let jiff = needs.remove("chrono").map(|_| JIFF);
+    // openapi-to-rust asks for an older one. Its code works with ours too, and a program
+    // should not need both.
+    needs.remove("jsonschema");
     for (name, version, bare, features) in OWN.into_iter().chain(jiff) {
         let need = needs.entry(name.to_owned()).or_insert_with(|| Need {
             version: version.to_owned(),
@@ -99,12 +104,13 @@ mod tests {
             [dependencies]
             axum = { version = "0.8", features = ["macros"] }
             chrono = { version = "0.4", features = ["serde"] }
+            jsonschema = { version = "0.49", default-features = false }
             url = "2"
         "#;
         let expected = r#"
 axum = { version = "0.8", features = ["json", "macros"] }
 jiff = { version = "1", default-features = false, features = ["serde", "std"] }
-jsonschema = { version = "0.49", default-features = false }
+jsonschema = { version = "0.67", default-features = false, features = ["idna"] }
 rmcp = { version = "3.17", default-features = false, features = ["server"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt"] }

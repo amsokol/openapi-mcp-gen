@@ -170,6 +170,10 @@
             "$defs": {
                 "Note": {
                     "properties": {
+                        "answer-to": {
+                            "format": "idn-email",
+                            "type": "string"
+                        },
                         "colours": {
                             "default": [
                                 "black",
@@ -293,6 +297,10 @@
         "outputSchema": {
             "properties": {
                 "ETag": {
+                    "type": "string"
+                },
+                "answer-to": {
+                    "format": "idn-email",
                     "type": "string"
                 },
                 "colours": {

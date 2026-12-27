@@ -454,6 +454,8 @@ pub struct Branch {
 pub type AddNotesRequest = Vec<Note>;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Note {
+    #[serde(rename = "answer-to", skip_serializing_if = "Option::is_none")]
+    pub answer_to: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub colours: Option<Vec<String>>,
     /// Where the text comes from.

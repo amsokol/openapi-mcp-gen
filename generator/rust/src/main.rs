@@ -2,20 +2,10 @@
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::LazyLock;
 
 use clap::{Parser, ValueEnum};
 use openapi_mcp_contract::tell;
 use openapi_mcp_rust::{Failure, make};
-
-/// The common library is named too: it decides how a file is read.
-static VERSION: LazyLock<String> = LazyLock::new(|| {
-    format!(
-        "{}, openapi-mcp-contract {}",
-        env!("CARGO_PKG_VERSION"),
-        openapi_mcp_contract::VERSION
-    )
-});
 
 /// Writes a module in Rust for a service that is described in `OpenAPI`: the interface for
 /// the logic, the routes over HTTP and the tools of MCP. It runs openapi-to-rust, which
@@ -24,7 +14,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
 /// The exit status is 1 when the document or the settings are refused, or when the files
 /// are not up to date, and 2 when the program cannot do its work.
 #[derive(Parser)]
-#[command(version = VERSION.as_str())]
+#[command(version)]
 struct Arguments {
     /// What to do.
     #[arg(value_enum)]

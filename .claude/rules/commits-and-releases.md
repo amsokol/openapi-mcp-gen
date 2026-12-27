@@ -26,4 +26,7 @@ It writes a file into `.changes/unreleased/` and rebuilds the changelogs with [c
 
 ## Releases
 
-A release and its tag are the owner's decision: never make one unasked. How it is made is in [ARCHITECTURE.md](../../ARCHITECTURE.md#the-releases), and is built in stage 3 of ROADMAP.md.
+A release and its tag are the owner's decision: never make one unasked. How it is made is in [ARCHITECTURE.md](../../ARCHITECTURE.md#the-releases).
+
+- **The commit of a version** holds only what `mise run release` changes: `chore(rust): release 0.1.0`. The text of the version is its record.
+- **A rehearsal is green** before the tag is made. A tag cannot be used a second time: what is wrong with a release is mended in the next one.

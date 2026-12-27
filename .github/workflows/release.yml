@@ -1,0 +1,211 @@
+# A tag such as openapi-mcp-rust-v0.1.0 gives a release of that program: the gate, a file
+# for each system, their checksums and attestations. Then mise installs the program from
+# the release on each system, as a user does. Started by hand it is a rehearsal, which
+# ends with the files and publishes nothing.
+name: Release
+
+on:
+  push:
+    tags: ["*-v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      program:
+        description: The program to rehearse the release of
+        type: choice
+        required: true
+        options: [openapi-mcp-rust, smithy-openapi-marks]
+
+permissions:
+  contents: read
+
+env:
+  # Of the tools of mise.toml a build needs these two. The others are not made for every
+  # system.
+  MISE_ENABLE_TOOLS: rust,cargo:openapi-to-rust
+
+concurrency:
+  group: release-${{ inputs.program || github.ref_name }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      program: ${{ steps.check.outputs.program }}
+      version: ${{ steps.check.outputs.version }}
+      notes: ${{ steps.check.outputs.notes }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Whether the commit is on main is seen only with the history of both.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check what is released
+        id: check
+        env:
+          GIVEN: ${{ inputs.program || github.ref_name }}
+        run: bash scripts/mise/release-check.sh "$GIVEN" | tee -a "$GITHUB_OUTPUT"
+
+  gate:
+    name: Gate
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build on ${{ matrix.system }}
+    needs: check
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 45
+    strategy:
+      # In a rehearsal each system tells what is wrong with it.
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025, windows-11-arm]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install mise
+        uses: ./.github/actions/mise
+
+      - name: Install the tools
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mise trust
+          mise install --locked
+
+      - name: Test
+        run: mise exec -- cargo test --workspace --locked
+
+      - name: Build, try and pack
+        env:
+          PROGRAM: ${{ needs.check.outputs.program }}
+        run: mise exec -- bash scripts/mise/release-build.sh "$PROGRAM"
+
+      - name: Keep the file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packed-${{ matrix.system }}
+          path: target/packed/*
+          if-no-files-found: error
+
+  collect:
+    name: Collect
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Get the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packed-*
+          path: packed
+          merge-multiple: true
+
+      - name: Write the checksums
+        working-directory: packed
+        run: |
+          files=(*)
+          [[ "${#files[@]}" == 5 ]] || { echo "there are not five files: ${files[*]}" >&2; exit 1; }
+          sha256sum -- "${files[@]}" | tee SHA256SUMS
+
+      - name: Keep all that is published
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: packed/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [check, gate, collect]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: packed
+
+      - name: Attest where the files come from
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: packed/SHA256SUMS
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PROGRAM: ${{ needs.check.outputs.program }}
+          VERSION: ${{ needs.check.outputs.version }}
+          NOTES: ${{ needs.check.outputs.notes }}
+        # It is a draft until every file is there. The title says what the first line of
+        # the notes does. That it cannot be changed is a setting of the repository, which
+        # this token may not read before.
+        run: |
+          sed '1,2d' "$NOTES" | gh release create "$TAG" packed/* \
+            --verify-tag --title "$PROGRAM $VERSION" --notes-file -
+          [[ "$(gh release view "$TAG" --json isImmutable --jq .isImmutable)" == true ]] || {
+            echo 'the release can be changed: turn on immutable releases in the settings of the repository' >&2
+            exit 1
+          }
+
+  install:
+    name: Install on ${{ matrix.system }}
+    needs: [check, publish]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025, windows-11-arm]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install mise
+        uses: ./.github/actions/mise
+
+      - name: Install the program as a user does
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MISE_ENABLE_TOOLS: ${{ needs.check.outputs.program }}
+          PROGRAM: ${{ needs.check.outputs.program }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir "$RUNNER_TEMP/user"
+          cd "$RUNNER_TEMP/user"
+          cat > mise.toml <<EOF
+          [tool_alias]
+          $PROGRAM = "github:$GITHUB_REPOSITORY"
+
+          [tools.$PROGRAM]
+          version = "$VERSION"
+          version_prefix = "$PROGRAM-v"
+          EOF
+          mise trust
+          mise install
+          [[ "$(mise exec -- "$PROGRAM" --version)" == "$PROGRAM $VERSION" ]]

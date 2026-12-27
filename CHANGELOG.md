@@ -34,3 +34,4 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 ### Internal
 
 - The gate, the rules, the tools and the documents of the repository.
+- A tag makes the release of a program, and the same workflow started by hand is a rehearsal.

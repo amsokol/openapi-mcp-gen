@@ -152,17 +152,13 @@ fn a_document_that_cannot_be_written_is_no_refusal() {
 }
 
 #[test]
-fn the_version_names_the_common_library_too() {
+fn the_version_is_that_of_the_program() {
     let output = Command::new(env!("CARGO_BIN_EXE_smithy-openapi-marks"))
         .arg("--version")
         .output()
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        format!(
-            "smithy-openapi-marks {}, openapi-mcp-contract {}\n",
-            env!("CARGO_PKG_VERSION"),
-            openapi_mcp_contract::VERSION
-        )
+        concat!("smithy-openapi-marks ", env!("CARGO_PKG_VERSION"), "\n")
     );
 }

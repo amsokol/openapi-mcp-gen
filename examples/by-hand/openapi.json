@@ -680,6 +680,10 @@
                                 }
                             }
                         ]
+                    },
+                    "answer-to": {
+                        "type": "string",
+                        "format": "idn-email"
                     }
                 }
             },

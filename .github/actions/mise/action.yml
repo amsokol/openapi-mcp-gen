@@ -1,0 +1,31 @@
+name: mise
+description: Installs mise, held to one version and its checksums
+
+runs:
+  using: composite
+  steps:
+    - name: Install mise
+      shell: bash
+      env:
+        SYSTEM: ${{ runner.os }}-${{ runner.arch }}
+        VERSION: 2026.12.17
+      # The checksums are those that SHASUMS256.txt of the release has.
+      run: |
+        case "$SYSTEM" in
+          Linux-X64) file=linux-x64 sum=ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8 ;;
+          Linux-ARM64) file=linux-arm64 sum=c1a0fa92aa8002c79511d26115eefe2663451b315323ba7107631e388d30f9ec ;;
+          macOS-ARM64) file=macos-arm64 sum=0beedeccef5323c789b13b4c814148f1ddef2f854a70fbaac8513ca513693335 ;;
+          Windows-X64) file=windows-x64.exe sum=ed5b2b049e6a5d8e60f521ff6011fc8025b6b9f757c14a815164fa87eecc0fec ;;
+          Windows-ARM64) file=windows-arm64.exe sum=5d7c7300ac1a75b0454a20cc298c42cdad81848c0ff875e592765f87a3492079 ;;
+          *) echo "mise is not known for $SYSTEM" >&2; exit 1 ;;
+        esac
+        end=; [[ "$file" == *.exe ]] && end=.exe
+        mkdir -p "$RUNNER_TEMP/mise"
+        cd "$RUNNER_TEMP/mise"
+        curl -fsSL --retry 3 -o "mise$end" \
+          "https://github.com/jdx/mise/releases/download/v$VERSION/mise-v$VERSION-$file"
+        # Windows has the one, an older macOS only the other.
+        if command -v sha256sum >/dev/null; then check=(sha256sum -c); else check=(shasum -a 256 -c); fi
+        echo "$sum  mise$end" | "${check[@]}"
+        chmod +x "mise$end"
+        echo "$RUNNER_TEMP/mise" >> "$GITHUB_PATH"

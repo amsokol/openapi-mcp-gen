@@ -104,15 +104,10 @@ fn compared(numbered: &Numbered, place: &str, checked: &Value) -> Vec<Lost> {
         }
     }
     // The tools read the pattern as it stands in the document.
-    let known =
-        |(pattern, is_kept): &(String, bool)| *is_kept && regex_syntax::parse(pattern).is_ok();
-    patterns.retain(|pattern| !known(pattern));
+    patterns.retain(|(pattern, is_kept)| !is_kept || !is_taken(pattern));
     // When one is left out the others are, too: only it is told of, if it can be known.
-    if patterns
-        .iter()
-        .any(|(pattern, _)| regex_syntax::parse(pattern).is_err())
-    {
-        patterns.retain(|(pattern, _)| regex_syntax::parse(pattern).is_err());
+    if patterns.iter().any(|(pattern, _)| !is_taken(pattern)) {
+        patterns.retain(|(pattern, _)| !is_taken(pattern));
     }
     limits.extend(
         patterns
@@ -128,6 +123,13 @@ fn compared(numbered: &Numbered, place: &str, checked: &Value) -> Vec<Lost> {
         .collect()
 }
 
+/// Whether the check of a program can be built with a pattern. It is asked as `jsonschema`
+/// does it there: with one that is not taken no request at all would be answered.
+fn is_taken(pattern: &str) -> bool {
+    let pattern = jsonschema_regex::to_rust_regex(pattern);
+    pattern.is_ok_and(|pattern| regex::Regex::new(&pattern).is_ok())
+}
+
 /// Tells of the limits that nothing would check.
 pub fn unchecked(lost: &[Lost], report: &mut Report) {
     for Lost { place, limit } in lost {
@@ -140,7 +142,7 @@ pub fn unchecked(lost: &[Lost], report: &mut Report) {
             Limit::Pattern(pattern) => report.add(
                 place,
                 format!("Rust does not take the pattern `{pattern}`, and nothing would check it."),
-                "write it without looking ahead or back, and without references to a group.",
+                "write a simpler one, without looking ahead or back and without references to a group.",
             ),
         }
     }
