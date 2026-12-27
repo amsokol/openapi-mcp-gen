@@ -30,7 +30,7 @@ flowchart TD
 
 Yellow is generated, green is what you write.
 
-**Status: early.** `openapi-mcp-rust` works for Rust, Go comes later. Until its first release is there, build it from the source: `cargo install --locked --git https://github.com/amsokol/openapi-mcp-gen openapi-mcp-rust`. What comes when is in [ROADMAP.md](ROADMAP.md), how it works and why in [ARCHITECTURE.md](ARCHITECTURE.md).
+**Status: early.** `openapi-mcp-rust` works for Rust, Go comes later. What comes when is in [ROADMAP.md](ROADMAP.md), how it works and why in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## What you get
 
@@ -110,10 +110,18 @@ This part is an extra. You do not need it when you write OpenAPI yourself.
 
 [Smithy](https://smithy.io/) makes an OpenAPI document of a contract with its plugin `openapi`. But the plugin drops a part of the contract and says nothing: your own marks, such as who may call an operation, `@readonly`, many descriptions, some defaults. `smithy-openapi-marks` writes them in, or stops and says what has no place. [What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses) has the whole list.
 
-1. Install the program. It has no release yet:
+1. Install the program and the Smithy CLI. Add this to `mise.toml`, each line under the heading that is there already, and run `mise install`:
 
-   ```bash
-   cargo install --locked --git https://github.com/amsokol/openapi-mcp-gen smithy-openapi-marks
+   ```toml
+   [tool_alias]
+   smithy-openapi-marks = "github:amsokol/openapi-mcp-gen"
+
+   [tools]
+   smithy = "latest"
+
+   [tools.smithy-openapi-marks]
+   version_prefix = "smithy-openapi-marks-v"
+   version = "0.1.0"
    ```
 
 2. In `smithy-build.json` name the plugin `openapi` with the [settings that it needs](ARCHITECTURE.md#the-settings-of-smithy).

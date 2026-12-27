@@ -36,3 +36,4 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 - The gate, the rules, the tools and the documents of the repository.
 - A tag makes the release of a program, and the same workflow started by hand is a rehearsal.
 - The workflows keep openapi-to-rust, which they build from its source, for the next run. A release builds it anew.
+- The README says how mise installs `smithy-openapi-marks`, and `mise run release` tells a command for the tag that works for those who sign their tags.

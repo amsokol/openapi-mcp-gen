@@ -48,5 +48,5 @@ cat <<EOF
 $program $version is ready to be committed. When the commit is on main, rehearse the release:
   gh workflow run release.yml --field program=$program
 When that is green, the tag makes the release:
-  git tag $program-v$version && git push origin $program-v$version
+  git tag -m "$program $version" $program-v$version && git push origin $program-v$version
 EOF

@@ -46,11 +46,14 @@ How it goes is in [The releases](ARCHITECTURE.md#the-releases).
 - [x] `mise run release`: the version and the changelog of one program from the records of changes.
 - [ ] The workflow, the five files with checksums and attestations, and the rehearsal.
 - [ ] `openapi-mcp-rust` 0.1.0, and mise installs it in another repository.
+- [ ] `smithy-openapi-marks` 0.1.0, the same way.
 - [x] _Decide:_ mise takes the programs from the releases on GitHub, by tag. crates.io comes [later](#6-cratesio).
 
 ## 4. Go
 
 **Done when** the example in Go gives the same answers as the one in Rust to the same calls.
+
+It begins once `openapi-mcp-rust` has been used for a real program, so that what comes up there is mended once.
 
 - [ ] `openapi-mcp-go` over the code of ogen, with the same calls and the same expected answers.
 - [ ] The tools of Go in mise and in the gate.

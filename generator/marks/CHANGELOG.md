@@ -34,6 +34,7 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 
 - The program `smithy-openapi-marks` completes the OpenAPI document that Smithy makes of a contract: it writes in the marks of the contract, `@readonly`, `@idempotent`, `@sensitive`, and the descriptions, titles and defaults that the plugin of Smithy leaves out, or stops and says what has no place.
 - Contracts with `@httpBearerAuth`, `@httpBasicAuth` or `@httpApiKeyAuth` are taken. They are held against `security` of the document, and `@optionalAuth`, which the plugin loses, is written into it.
+- Ready programs in the releases on GitHub, for Linux and Windows on x64 and arm64 and for macOS on arm64. They need no library that has to be installed, and mise can install them.
 
 ### Fixed
 
