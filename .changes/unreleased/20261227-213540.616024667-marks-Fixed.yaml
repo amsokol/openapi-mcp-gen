@@ -1,4 +1,0 @@
-project: marks
-kind: Fixed
-body: The default of a shape no longer reaches a member that takes it back with `= null`.
-time: 2026-12-27T21:35:40.616024667+01:00

@@ -1,4 +1,0 @@
-project: marks
-kind: Added
-body: Contracts with `@httpBearerAuth`, `@httpBasicAuth` or `@httpApiKeyAuth` are taken. They are held against `security` of the document, and `@optionalAuth`, which the plugin loses, is written into it.
-time: 2026-12-27T21:35:40.268751596+01:00

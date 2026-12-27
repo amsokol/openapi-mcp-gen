@@ -1,4 +1,0 @@
-project: marks
-kind: Internal
-body: '`--version` tells the version of the program alone, without that of the library inside it.'
-time: 2026-12-27T22:39:00.003814813+01:00
