@@ -1,4 +1,0 @@
-project: rust
-kind: Breaking
-body: 'A refusal over MCP names all values of an enum, and the place of a value that its type cannot hold. For this the written code needs one more crate. What to do: add `serde_path_to_error` to your program, as `REQUIRED_DEPS.toml` says.'
-time: 2026-12-28T08:31:20.868497923+01:00

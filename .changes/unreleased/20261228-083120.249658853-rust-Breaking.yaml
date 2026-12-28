@@ -1,4 +1,0 @@
-project: rust
-kind: Breaking
-body: 'Schemas that differ only in their descriptions are one type now, and their other names are aliases of it, so each name still works. For a document that was made of another contract this is much less code, and the logic builds an answer once. What to do: where you implement a trait for two such types, do it once; and name a variant of a `oneOf` after the schema that stays, which is the one with the shortest name.'
-time: 2026-12-28T08:31:20.249658853+01:00

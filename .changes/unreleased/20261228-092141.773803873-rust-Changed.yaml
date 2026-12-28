@@ -1,4 +1,0 @@
-project: rust
-kind: Changed
-body: A refusal over HTTP names all values of an enum too, in the same words as over MCP, and a value of a wrong type gets the error `type` alone, not `enum` for the same place as well.
-time: 2026-12-28T09:21:41.773803873+01:00

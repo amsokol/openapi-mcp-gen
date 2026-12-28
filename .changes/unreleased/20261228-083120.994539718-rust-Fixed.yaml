@@ -1,4 +1,0 @@
-project: rust
-kind: Fixed
-body: A tool takes `5.0` for an integer, as its schema does.
-time: 2026-12-28T08:31:20.994539718+01:00

@@ -1,4 +1,0 @@
-project: rust
-kind: Fixed
-body: 'The code does not compile with a `tools.json` that was changed by hand or cut off, and tools that cannot be read are an error for a client. Before, the list of tools was empty, and nothing said why.'
-time: 2026-12-28T09:21:42.111696169+01:00

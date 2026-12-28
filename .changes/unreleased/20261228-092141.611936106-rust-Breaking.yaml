@@ -1,4 +1,0 @@
-project: rust
-kind: Breaking
-body: 'A document whose `info` has an empty `title` or `version` is refused: a client of MCP gets them as those of the server, and got an empty text. What to do: write both into the document.'
-time: 2026-12-28T09:21:41.611936106+01:00
