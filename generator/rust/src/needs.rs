@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 /// What the files of this program need beside what those of openapi-to-rust do: the name,
-/// the version, whether the default features are left out, and the features. The version of
-/// `jsonschema` is that of `jsonschema-regex` in the `Cargo.toml` at the root, by which the
-/// patterns are looked at. Without `idna` two formats would not be checked.
+/// the version, whether the default features are left out, and the features. The versions are
+/// those of the `Cargo.toml` at the root, with which the examples are built: a test compares
+/// them. Without `idna` two formats would not be checked.
 const OWN: [(&str, &str, bool, &[&str]); 8] = [
     ("async-trait", "0.1", false, &[]),
     ("axum", "0.8", true, &["json"]),
@@ -98,7 +98,52 @@ pub fn needs(theirs: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::needs;
+    use std::fs;
+    use std::path::Path;
+
+    use super::{JIFF, OWN, needs};
+
+    fn version(said: &toml::Value) -> Option<&str> {
+        said.get("version").unwrap_or(said).as_str()
+    }
+
+    /// The code is tried with the versions at the root alone, so no other may be asked for.
+    #[test]
+    fn every_version_is_one_that_the_examples_are_built_with() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |path: &str| -> toml::Table {
+            toml::from_str(&fs::read_to_string(root.join(path)).unwrap()).unwrap()
+        };
+        let workspace = read("Cargo.toml");
+        let tried = workspace["workspace"]["dependencies"].as_table().unwrap();
+        let mut asked: Vec<(String, String)> = Vec::new();
+        for (name, version, ..) in OWN.into_iter().chain([JIFF]) {
+            asked.push((name.to_owned(), version.to_owned()));
+            if name == "jsonschema" {
+                // By this one the generator looks at the patterns that `jsonschema` will read.
+                asked.push(("jsonschema-regex".to_owned(), version.to_owned()));
+            }
+        }
+        // What openapi-to-rust asks for stands only in what is written.
+        for example in ["by-hand", "library"] {
+            let list = read(&format!(
+                "examples/{example}/rust/src/api/REQUIRED_DEPS.toml"
+            ));
+            for (name, said) in list["dependencies"].as_table().unwrap() {
+                asked.push((name.clone(), version(said).unwrap().to_owned()));
+            }
+        }
+        let wrong: Vec<_> = asked
+            .iter()
+            .filter_map(|(name, asked)| {
+                let tried = tried.get(name).and_then(version);
+                let agrees = tried
+                    .is_some_and(|tried| tried == asked || tried.starts_with(&format!("{asked}.")));
+                (!agrees).then(|| format!("{name}: asked for {asked}, tried with {tried:?}"))
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
 
     #[test]
     fn the_two_lists_become_one() {

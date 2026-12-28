@@ -24,6 +24,12 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 
 [Semantic Versioning](https://semver.org/), and before 1.0.0 the way Cargo reads it: a breaking change raises the minor version, `0.4.2` to `0.5.0`, everything else the patch.
 
+## Unreleased
+
+### Internal
+
+- A test compares the versions that `REQUIRED_DEPS.toml` asks for with those that the examples are built with.
+
 ## 0.3.0 - 2026-12-28
 
 ### Breaking
