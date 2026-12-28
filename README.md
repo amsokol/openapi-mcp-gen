@@ -157,7 +157,7 @@ This makes [openapi.json](examples/library/openapi.json) of the [contract of a l
 
 ## Work on it
 
-`mise run gate` runs every check, `mise tasks` lists the rest. The rules are in [CLAUDE.md](CLAUDE.md) and [.claude/rules](.claude/rules), for people as well as for agents. Changes are in the changelogs [of `openapi-mcp-rust`](generator/rust/CHANGELOG.md), [of `smithy-openapi-marks`](generator/marks/CHANGELOG.md) and [of the repository](CHANGELOG.md).
+`mise run gate` runs every check, `mise tasks` lists the rest. The rules are in [CLAUDE.md](CLAUDE.md) and [.claude/rules](.claude/rules), for people as well as for agents. Changes are in the changelogs [of `openapi-mcp-rust`](generator/rust/CHANGELOG.md), [of `smithy-openapi-marks`](generator/marks/CHANGELOG.md) and [of the repository](.changes/repo/CHANGELOG.md).
 
 ## Licence
 

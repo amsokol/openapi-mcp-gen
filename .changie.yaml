@@ -11,7 +11,7 @@ changeFormat: '- {{.Body}}'
 # each other.
 fragmentFileFormat: '{{.Time.Format "20060102-150405.000000000"}}-{{.Project}}-{{.Kind}}'
 # A changelog for each program, since each has versions of its own, and one for the
-# repository itself.
+# repository itself. The CHANGELOG.md at the root leads to them and is written by hand.
 projects:
   - label: openapi-mcp-rust
     key: rust
@@ -21,7 +21,7 @@ projects:
     changelog: generator/marks/CHANGELOG.md
   - label: The repository
     key: repo
-    changelog: CHANGELOG.md
+    changelog: .changes/repo/CHANGELOG.md
 # auto: what a change of the kind raises before 1.0.0.
 kinds:
   - label: Breaking

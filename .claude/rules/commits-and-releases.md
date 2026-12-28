@@ -13,7 +13,7 @@ It writes a file into `.changes/unreleased/` and rebuilds the changelogs with [c
 - **Changelog:** `rust` for the program `openapi-mcp-rust` and the code it writes; `marks` for the program `smithy-openapi-marks` and what it writes; `repo` for examples, tools, rules and documents. A change in `generator/contract/` goes into the changelog of every program, `-j marks -j rust`, and is `Internal` when no user notices it. A new program is added to `projects` in `.changie.yaml` with its first file.
 - **Text:** in English, for a user who has not seen the code: what changed for them, not how. A `Breaking` text says what breaks and ends with `What to do: …`.
 - **Two things in one commit** take two records.
-- **A CHANGELOG.md is never edited by hand.** Edit the record and run `mise run changelog`; a conflict in the file is solved the same way.
+- **A CHANGELOG.md is never edited by hand,** but for the one at the root, which only leads to the others. Edit the record and run `mise run changelog`; a conflict in the file is solved the same way.
 
 ## Messages
 

@@ -1,6 +1,6 @@
 # Changelog
 
-Every change of one part of `openapi-mcp-gen`, newest first: of the program in whose folder this file lies, or, at the root of the repository, of its examples, tools, documents and rules, which have no versions. The file is built from the records in `.changes/`, so it is never edited by hand.
+Every change of one part of `openapi-mcp-gen`, newest first: of the program in whose folder this file lies, or, in `.changes/repo/`, of the examples, tools, documents and rules of the repository, which have no versions. The file is built from the records in `.changes/`, so it is never edited by hand.
 
 ## How to read it
 
