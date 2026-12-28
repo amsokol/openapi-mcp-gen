@@ -11,13 +11,15 @@ use axum::{
 use example_by_hand::api::{
     Host, MARKED, OPERATIONS, Operation, Proceed, Refusal, Requirement, Service, from_request,
     service::{
-        AddNotesRequest, AddNotesResponse, ChangeNotesRequest, ChangeNotesServerResponse,
+        AddNotesRequest, AddNotesResponse, Card, ChangeNotesRequest, ChangeNotesServerResponse,
         CountNotesBy, CountNotesResponse, CountNotesServerResponse,
         CountNotesServerResponseOkHeaders, DeleteAllReadersResponse, DeleteReaderResponse,
-        DeleteReaderResponseNotFoundHeaders, ForgetReadersResponse, GetNoteResponse,
-        GetNoteResponseOkHeaders, ListReadersQuery, ListReadersServerResponse,
+        DeleteReaderResponseNotFoundHeaders, ForgetReadersResponse, GetCardResponse,
+        GetNoteResponse, GetNoteResponseOkHeaders, ListReadersQuery, ListReadersServerResponse,
         ListReadersServerResponseOkHeaders, Note, NotesApi, Problem, PutReaderResponse,
-        ReadLetterResponse, Reader, ReaderKind, ReadersApi,
+        ReadLetterResponse, Reader, ReaderKind, ReadersApi, RenewCardConflict, RenewCardLate,
+        RenewCardLateCode, RenewCardRequest, RenewCardResponse, RenewCardServerResponse,
+        ReplaceCardConflict, ReplaceCardRequest, ReplaceCardServerResponse,
     },
 };
 use rmcp::{
@@ -65,6 +67,22 @@ fn reader(id: &str) -> Reader {
     let mut reader = Reader::new(id.to_owned(), ReaderKind::GrownUp);
     reader.pin = Some("1234".to_owned());
     reader
+}
+
+/// One function for three answers: they are the same but for their descriptions.
+fn card(months: Option<i32>) -> Card {
+    Card {
+        months,
+        number: "7".to_owned(),
+        pin: Some("Zed-0".to_owned()),
+    }
+}
+
+/// And one for the errors of two operations.
+fn late() -> RenewCardConflict {
+    let code = RenewCardLateCode::Late;
+    let message = "It is too late.".to_owned();
+    RenewCardConflict::RenewCardLate(RenewCardLate { code, message })
 }
 
 #[async_trait::async_trait]
@@ -117,6 +135,36 @@ impl ReadersApi for Room {
     async fn forget_readers(&self) -> ForgetReadersResponse {
         self.note("everything is forgotten".to_owned());
         ForgetReadersResponse::NoContent
+    }
+
+    async fn get_card(&self, _: String) -> GetCardResponse {
+        GetCardResponse::Ok(card(None))
+    }
+
+    async fn renew_card(
+        &self,
+        id: String,
+        body: Option<RenewCardRequest>,
+    ) -> RenewCardServerResponse {
+        self.note(format!("{body:?}"));
+        if id == "late" {
+            return RenewCardServerResponse::Conflict(late());
+        }
+        let card: RenewCardResponse = card(body.and_then(|body| body.months));
+        RenewCardServerResponse::Ok(card)
+    }
+
+    async fn replace_card(
+        &self,
+        id: String,
+        body: Option<ReplaceCardRequest>,
+    ) -> ReplaceCardServerResponse {
+        self.note(format!("{body:?}"));
+        if id == "late" {
+            let why: ReplaceCardConflict = late();
+            return ReplaceCardServerResponse::Conflict(why);
+        }
+        ReplaceCardServerResponse::Ok(card(body.and_then(|body| body.days)))
     }
 
     async fn read_letter(&self, id: String) -> ReadLetterResponse {
@@ -216,9 +264,18 @@ async fn mcp_with(room: &Room, host: impl Host) -> Result<RunningService<RoleCli
     Ok(().serve(ours).await?)
 }
 
-/// Calls a tool, and holds the result against what the tool says of it, as a client does.
 async fn call(room: &Room, name: &str, arguments: Value) -> Result<CallToolResult, Failed> {
-    let client = mcp(room).await?;
+    call_with(room, Everyone, name, arguments).await
+}
+
+/// Calls a tool, and holds the result against what the tool says of it, as a client does.
+async fn call_with(
+    room: &Room,
+    host: impl Host,
+    name: &str,
+    arguments: Value,
+) -> Result<CallToolResult, Failed> {
+    let client = mcp_with(room, host).await?;
     let tools: Vec<Tool> = client.list_all_tools().await?;
     let tool = tools.into_iter().find(|tool| tool.name == name);
     let tool = tool.ok_or("no such tool")?;
@@ -301,10 +358,70 @@ async fn a_list_can_be_the_body_and_a_body_can_be_left_out() -> Checked {
 
     call(&room, "add_notes", json!({})).await?;
     assert_eq!(room.last(), "null");
-    call(&room, "change_notes", json!({})).await?;
-    assert_eq!(room.last(), "null");
     let refused = call(&room, "add_notes", json!({ "body": [] })).await?;
     assert!(text(&refused).contains("min_items"), "{}", text(&refused));
+    Ok(())
+}
+
+/// Nothing in such a body has to be there, so to leave it out is to say nothing in it. That is
+/// the most usual call of a tool.
+#[tokio::test]
+async fn the_defaults_of_a_body_come_without_it_too() -> Checked {
+    let room = Room::default();
+    let client = reqwest::Client::new();
+    let address = http(&room).await?;
+    let renewal = format!("{address}/readers/1/card/renewal");
+    let expected = "Some(RenewCardRequest { months: Some(12), reason: None })";
+    for request in [
+        client.post(&renewal),
+        client.post(&renewal).json(&json!({})),
+    ] {
+        room.note(String::new());
+        assert_eq!(request.send().await?.status(), 200);
+        assert_eq!(room.last(), expected);
+    }
+    room.note(String::new());
+    call(&room, "renew_card", json!({ "id": "1" })).await?;
+    assert_eq!(room.last(), expected);
+    call(&room, "change_notes", json!({})).await?;
+    // Only what stands in the body itself: a place that is not there has no defaults.
+    assert_eq!(room.last(), r#"{"days":30}"#);
+
+    // This one has a member that must be there when the body is.
+    let loss = client.post(format!("{address}/readers/1/card/loss"));
+    assert_eq!(loss.send().await?.status(), 200);
+    assert_eq!(room.last(), "None");
+    room.note(String::new());
+    call(&room, "replace_card", json!({ "id": "1" })).await?;
+    assert_eq!(room.last(), "None");
+    let body = json!({ "place": "the river" });
+    call(&room, "replace_card", json!({ "id": "1", "body": body })).await?;
+    let expected =
+        r#"Some(ReplaceCardRequest { colour: None, days: Some(3), place: "the river" })"#;
+    assert_eq!(room.last(), expected);
+    Ok(())
+}
+
+/// Two schemas that differ only in their descriptions are one type, whatever they hold.
+#[tokio::test]
+async fn schemas_that_are_the_same_are_one_type() -> Checked {
+    let room = Room::default();
+    for (tool, months) in [("renew_card", 12), ("replace_card", 3)] {
+        let arguments = match tool {
+            "renew_card" => json!({ "id": "1" }),
+            _ => json!({ "id": "1", "body": { "place": "the river" } }),
+        };
+        let result = call(&room, tool, arguments).await?;
+        let expected = json!({ "months": months, "number": "7", "pin": "Zed-0" });
+        assert_eq!(result.structured_content, Some(expected));
+        let result = call(&room, tool, json!({ "id": "late" })).await?;
+        let expected = "409 Conflict\n{\"code\":\"LATE\",\"message\":\"It is too late.\"}";
+        assert_eq!(text(&result), expected);
+    }
+    // A secret is one under each name.
+    let renewed: RenewCardResponse = card(None);
+    let expected = "Card { months: None, number: \"7\", pin: *** }";
+    assert_eq!(format!("{renewed:?}"), expected);
     Ok(())
 }
 
@@ -338,11 +455,22 @@ async fn a_number_that_does_not_fit_is_told_of() -> Checked {
     let many = json!(99_999_999_999_i64);
     let what = "a value does not fit its format, such as a number that is too large";
     let calls = [
-        ("change_notes", json!({ "days": many }), ""),
+        ("change_notes", json!({ "days": many }), "/days"),
         (
             "add_notes",
             json!({ "body": [{ "text": "", "place": { "page": many } }] }),
-            "/body",
+            "/body/0/place/page",
+        ),
+        (
+            "put_reader",
+            json!({ "id": "1", "body": { "id": "1", "kind": "child", "address": { "floor": many } } }),
+            "/body/address/floor",
+        ),
+        // As near as it is known: what may have any name is read as a whole.
+        (
+            "change_notes",
+            json!({ "places": { "attic": { "floor": many } } }),
+            "/places",
         ),
     ];
     for (tool, arguments, location) in calls {
@@ -351,6 +479,112 @@ async fn a_number_that_does_not_fit_is_told_of() -> Checked {
         let expected = format!("\"errors\":{error}");
         assert!(text(&refused).contains(&expected), "{}", text(&refused));
         assert_eq!(room.last(), "");
+    }
+    Ok(())
+}
+
+/// For JSON Schema `5.0` is an integer, and many a client has but one type of numbers.
+#[tokio::test]
+async fn a_whole_number_can_have_a_fraction_of_zero() -> Checked {
+    let room = Room::default();
+    let result = call(&room, "change_notes", json!({ "days": 5.0 })).await?;
+    assert_eq!((text(&result), &*room.last()), ("3", r#"{"days":5}"#));
+    call(&room, "list_readers", json!({ "limit": 7.0 })).await?;
+    assert_eq!(room.last(), r#"None Some(7) None Some("en")"#);
+    let place = json!({ "page": -2.0, "line": 1e3 });
+    let body = json!([{ "text": "5.0", "place": place }]);
+    call(&room, "add_notes", json!({ "body": body })).await?;
+    let place = r#""place":{"line":1000,"page":-2},"text":"5.0""#;
+    assert!(room.last().contains(place), "{}", room.last());
+
+    // Any other fraction is none, and a number that may have one stays what it is.
+    let refused = call(&room, "change_notes", json!({ "days": 5.5 })).await?;
+    assert!(text(&refused).contains("\"type\""), "{}", text(&refused));
+    let body = json!({ "id": "2", "kind": "child", "home": { "rooms": 3.0 } });
+    call(&room, "put_reader", json!({ "id": "1", "body": body })).await?;
+    assert!(room.last().contains("rooms: Some(3.0)"), "{}", room.last());
+    let body = json!({ "id": "2", "kind": "child", "home": { "rooms": -0.0 } });
+    call(&room, "put_reader", json!({ "id": "1", "body": body })).await?;
+    assert!(room.last().contains("rooms: Some(-0.0)"), "{}", room.last());
+    Ok(())
+}
+
+/// A model corrects its call by them. They stand in the contract, and what was sent does not.
+#[tokio::test]
+async fn a_wrong_value_of_an_enum_is_told_all_that_are_right() -> Checked {
+    let refused = call(&Room::default(), "count_notes", json!({ "by": "Zed" })).await?;
+    let what = r#"value is not one of "day", "week", "month", "quarter" or "year""#;
+    let error = json!([{ "code": "enum", "location": "/by", "message": what }]);
+    let expected = format!("\"errors\":{error}");
+    assert!(text(&refused).contains(&expected), "{}", text(&refused));
+    assert!(!text(&refused).contains("Zed"), "{}", text(&refused));
+
+    // One that may be null is a choice for the schema.
+    let body = json!({ "place": "the river", "colour": "Zed" });
+    let refused = call(
+        &Room::default(),
+        "replace_card",
+        json!({ "id": "1", "body": body }),
+    )
+    .await?;
+    let what = r#"value is not one of "blue", "green" or null"#;
+    let error = json!([{ "code": "any_of", "location": "/body/colour", "message": what }]);
+    let expected = format!("\"errors\":{error}");
+    assert!(text(&refused).contains(&expected), "{}", text(&refused));
+    Ok(())
+}
+
+/// Over both ways a caller is told the same of it.
+#[tokio::test]
+async fn a_wrong_value_has_one_error_and_the_same_words_over_both() -> Checked {
+    let room = Room::default();
+    let address = http(&room).await?;
+    let client = reqwest::Client::new();
+    let by = |by: &str| client.get(format!("{address}/notes?by={by}"));
+    let reader = |kind: Value| {
+        let body = json!({ "id": "1", "kind": kind });
+        let sent = client.put(format!("{address}/readers/1")).json(&body);
+        (sent, json!({ "id": "1", "body": body }))
+    };
+    let ((none, no_kind), (number, a_number)) = (reader(json!("Zed")), reader(json!(5)));
+    let loss = client.post(format!("{address}/readers/1/card/loss"));
+    let body = json!({ "place": "the river", "colour": 5 });
+    let kinds = r#"value is not one of "child" or "grown-up""#;
+    let days = r#"value is not one of "day", "week", "month", "quarter" or "year""#;
+    let colours = r#"value is not one of "blue", "green" or null"#;
+    let calls = [
+        (
+            by("Zed"),
+            "count_notes",
+            json!({ "by": "Zed" }),
+            "enum",
+            days,
+        ),
+        (none, "put_reader", no_kind, "enum", kinds),
+        // Not that it is none of the enum as well.
+        (number, "put_reader", a_number, "type", ""),
+        (
+            loss.json(&body),
+            "replace_card",
+            json!({ "id": "1", "body": body }),
+            "any_of",
+            colours,
+        ),
+    ];
+    for (request, tool, arguments, code, words) in calls {
+        let answer: Value = request.send().await?.json().await?;
+        let refused = call(&room, tool, arguments).await?;
+        let (_, told) = text(&refused).split_once('\n').unwrap_or_default();
+        let told: Value = serde_json::from_str(told)?;
+        for answer in [answer, told] {
+            let errors = answer.get("errors").and_then(Value::as_array);
+            let [error] = errors.map_or(&[][..], Vec::as_slice) else {
+                return Err(format!("{tool}: {answer}").into());
+            };
+            assert_eq!(error.get("code"), Some(&json!(code)));
+            let message = error.get("message").and_then(Value::as_str);
+            assert!(words.is_empty() || message == Some(words), "{error}");
+        }
     }
     Ok(())
 }

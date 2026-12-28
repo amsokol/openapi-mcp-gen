@@ -63,6 +63,9 @@ pub enum Action {
     /// It says whether an operation reaches what is outside of the service. Where it does not
     /// stand, none does.
     OpenWorld,
+    /// It is handed to the program, whose host may answer the operation in place of the logic
+    /// and with something else than the document says.
+    HostAnswers,
     /// It holds words about the values of an enum.
     Values,
     /// It holds the description and the marks of an input that has no body.
@@ -72,7 +75,7 @@ pub enum Action {
 }
 
 const ACTIONS: &str = "expected one of `pass`, `ignore`, `secret`, `read-only`, `destructive`, \
-    `idempotent`, `open-world`, `values`, `input`, or a table that says for each value where the operation can be called";
+    `idempotent`, `open-world`, `host-answers`, `values`, `input`, or a table that says for each value where the operation can be called";
 
 impl<'de> Deserialize<'de> for Action {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -94,6 +97,7 @@ impl<'de> Deserialize<'de> for Action {
                     "destructive" => Action::Destructive,
                     "idempotent" => Action::Idempotent,
                     "open-world" => Action::OpenWorld,
+                    "host-answers" => Action::HostAnswers,
                     "values" => Action::Values,
                     "input" => Action::Input,
                     _ => return Err(E::custom(format!("unknown action `{name}`, {ACTIONS}"))),
@@ -133,6 +137,7 @@ pub struct Marks {
     destructive: BTreeMap<String, bool>,
     idempotent: BTreeMap<String, bool>,
     open_world: BTreeMap<String, bool>,
+    host_answers: BTreeSet<String>,
     /// Whether the settings name a mark for it: then its absence says something too.
     knows_destructive: bool,
     knows_open_world: bool,
@@ -273,6 +278,12 @@ impl Marks {
         said.or_else(|| self.knows_open_world.then_some(false))
     }
 
+    /// Whether a mark says that the host may answer the operation at the place itself.
+    #[must_use]
+    pub fn host_answers(&self, operation: &str) -> bool {
+        self.host_answers.contains(operation)
+    }
+
     /// Whether a mark says that the operation at the place can be repeated.
     #[must_use]
     pub fn idempotent(&self, operation: &str) -> Option<bool> {
@@ -321,7 +332,7 @@ fn names(settings: &str, actions: &Actions) -> Vec<Problem> {
             ));
             continue;
         }
-        if *action != Action::Pass {
+        if !matches!(action, Action::Pass | Action::HostAnswers) {
             continue;
         }
         let name = mark_name(mark);
@@ -374,7 +385,7 @@ impl Reader<'_> {
                 continue;
             };
             let says = match action {
-                Action::Pass | Action::Ignore | Action::Secret => continue,
+                Action::Pass | Action::HostAnswers | Action::Ignore | Action::Secret => continue,
                 Action::Called(ways) => match way(ways, value) {
                     Some(called) => json!(format!("{called:?}")),
                     None => continue,
@@ -431,11 +442,16 @@ impl Reader<'_> {
         let place = place.to_owned();
         match (action, value) {
             (Action::Ignore, _) => {}
-            (Action::Pass, _) => self.marks.passed.push(Mark {
-                place,
-                name: name.to_owned(),
-                value: value.clone(),
-            }),
+            (Action::Pass | Action::HostAnswers, _) => {
+                if *action == Action::HostAnswers && *value != Value::Bool(false) {
+                    self.marks.host_answers.insert(place.clone());
+                }
+                self.marks.passed.push(Mark {
+                    place,
+                    name: name.to_owned(),
+                    value: value.clone(),
+                });
+            }
             (Action::Secret, Value::Bool(secret)) => {
                 if *secret {
                     self.marks.secrets.insert(place);

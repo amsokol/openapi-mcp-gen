@@ -8,7 +8,7 @@ use super::super::types::*;
 /// Operations under the `Server` tag.
 #[async_trait::async_trait]
 pub trait ServerApi: Send + Sync + 'static {
-    ///
+    /// Finds books by their author and genre.
     ///
     /// `GET /books`
     async fn list_books(
@@ -19,11 +19,11 @@ pub trait ServerApi: Send + Sync + 'static {
         order: ::std::option::Option<Order>,
         limit: ::std::option::Option<i32>,
     ) -> ListBooksResponse;
-    ///
+    /// Gives one book.
     ///
     /// `GET /books/{isbn}`
     async fn get_book(&self, isbn: String) -> GetBookResponse;
-    ///
+    /// Lends a book to the holder of a card.
     ///
     /// `POST /books/{isbn}/loans`
     async fn borrow_book(
@@ -31,18 +31,18 @@ pub trait ServerApi: Send + Sync + 'static {
         isbn: String,
         body: BorrowBookRequestContent,
     ) -> BorrowBookResponse;
-    ///
+    /// Takes a book back. A second call for the same loan changes nothing.
     ///
     /// `PUT /loans/{loan}/return`
     async fn return_book(&self, loan: String) -> ReturnBookResponse;
-    ///
+    /// Reminds the readers whose books are due soon.
     ///
     /// `POST /reminders`
     async fn remind_readers(
         &self,
         body: RemindReadersRequestContent,
     ) -> RemindReadersResponse;
-    ///
+    /// Suggests books that are like those the reader names.
     ///
     /// `POST /suggestions`
     async fn suggest_books(

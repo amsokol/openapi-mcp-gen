@@ -3,18 +3,18 @@
 
 use std::collections::BTreeSet;
 
-use openapi_mcp_contract::{Document, Report};
+use openapi_mcp_contract::{Document, Report, below};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use serde_json::Value;
+use serde_json::{Value, json};
 use syn::{Expr, Type};
 
-use crate::calls::Call;
+use crate::calls::{Argument, Call, Part, inner};
 use crate::code::{Code, Field, Form, is_option, name, within};
 
 mod lost;
 
-use lost::{default, lost};
+use lost::{default, lost, said_of};
 
 /// Writes the module `defaults`.
 pub fn defaults(
@@ -283,7 +283,8 @@ impl Writer<'_> {
                 .and_then(|place| default(self.document, place));
             let default = default
                 .filter(|_| is_option(kind))
-                .map(|(place, value)| (place, value.clone()));
+                .map(|(place, value)| (place, value.clone()))
+                .or_else(|| self.nothing(argument));
             let own = self.lines(&quote!(#name), kind, default);
             let changed = (!own.is_empty()).then(|| quote!(mut));
             lines.extend(own);
@@ -297,6 +298,34 @@ impl Writer<'_> {
                 #lines
                 self.0.#method(#(#names),*).await
             }
+        }
+    }
+
+    /// An object with nothing in it, for a body that was left out: when its members have
+    /// defaults and none has to be there, a caller who says nothing means it. An optional
+    /// object inside of a body is another thing, since there it says something to leave it out.
+    fn nothing(&self, argument: &Argument<'_>) -> Option<(String, Value)> {
+        let Part::Body(body) = argument.part else {
+            return None;
+        };
+        let place = body.schema.as_ref().filter(|_| is_option(argument.kind))?;
+        let kind = inner(argument.kind);
+        let nothing = json!({});
+        let is_right = self
+            .fields(kind)?
+            .iter()
+            .any(|field| self.of(field).is_some())
+            && takes_nothing(self.document, place)
+            && self.literal(kind, &nothing).is_some();
+        is_right.then(|| (place.clone(), nothing))
+    }
+
+    /// The fields of a structure, whatever name the type has.
+    fn fields(&self, kind: &Type) -> Option<&[Field]> {
+        match self.form(&self.code.own(kind)?) {
+            Form::Struct(fields) => Some(fields),
+            Form::Alias(kind) => self.fields(kind),
+            Form::Texts(_) | Form::Union(_) => None,
         }
     }
 
@@ -398,6 +427,17 @@ impl Writer<'_> {
         let fields: Vec<_> = fields.collect::<Option<_>>()?;
         Some(quote!(service::#own { #(#fields),* }))
     }
+}
+
+/// Whether an object with nothing in it is surely a value of the schema.
+fn takes_nothing(document: &Document, schema: &str) -> bool {
+    const UNSURE: [&str; 6] = ["anyOf", "const", "enum", "if", "not", "oneOf"];
+    said_of(document, schema).iter().all(|place| {
+        let least = document.at(&below(place, "minProperties"));
+        document.items(&below(place, "required")).is_empty()
+            && least.is_none_or(|least| least.as_f64() == Some(0.0))
+            && !UNSURE.iter().any(|key| document.find(place, key).is_some())
+    })
 }
 
 /// The value as the macro `json!` takes it.

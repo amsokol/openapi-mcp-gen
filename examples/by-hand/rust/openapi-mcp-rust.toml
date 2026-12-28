@@ -7,6 +7,7 @@ x-audit = "pass"
 x-called = { inside = "inside" }
 x-hidden = "pass"
 x-idempotent = "idempotent"
+x-needs-approval = "host-answers"
 x-only-over-http = { true = "http" }
 x-overwrites = "destructive"
 x-owner = "pass"

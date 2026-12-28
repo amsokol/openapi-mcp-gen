@@ -205,8 +205,13 @@ fn a_document_that_openapi_to_rust_refuses_gives_status_1() {
     let script = "#!/bin/sh\n\
         [ \"$1\" = --version ] && echo openapi-to-rust 0.26.0 && exit\n\
         echo 'Error: the address is too long' >&2; exit 1\n";
-    fs::write(&program, script).unwrap();
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    // Another process writes the program: a test beside this one that starts something would
+    // hold a file open that this one writes, and the system starts no such program.
+    let text = path.join("script");
+    fs::write(&text, script).unwrap();
+    fs::set_permissions(&text, fs::Permissions::from_mode(0o755)).unwrap();
+    let copied = Command::new("cp").arg(&text).arg(&program).status();
+    assert!(copied.unwrap().success());
     let settings = path.join("openapi-mcp-rust.toml");
     let output = Command::new(env!("CARGO_BIN_EXE_openapi-mcp-rust"))
         .arg("generate")

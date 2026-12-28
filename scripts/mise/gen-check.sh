@@ -27,6 +27,18 @@ done
 for settings in examples/*/rust/openapi-mcp-rust.toml; do
   cargo run --quiet --locked --package openapi-mcp-rust -- check --settings "$settings" || stale=1
 done
+
+# A program that takes the code in has settings of its own for rustfmt, and they change nothing.
+own=$fresh/own
+mkdir -p "$own/rust"
+cp examples/by-hand/openapi.json "$own/"
+cp -R examples/by-hand/rust/openapi-mcp-rust.toml examples/by-hand/rust/src "$own/rust/"
+for form in 'max_width = 120\nuse_small_heuristics = "Max"' 'max_width = 60\nstyle_edition = "2021"\nhard_tabs = true'; do
+  printf '%b\n' "$form" >"$own/rust/rustfmt.toml"
+  rustfmt --edition 2024 "$own/rust/src/lib.rs"
+  cargo run --quiet --locked --package openapi-mcp-rust -- \
+    check --settings "$own/rust/openapi-mcp-rust.toml" || stale=1
+done
 if [[ "$stale" == 1 ]]; then
   echo 'generated files are out of date: run mise run gen' >&2
 fi

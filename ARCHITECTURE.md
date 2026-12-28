@@ -37,7 +37,7 @@ One command runs all of it, and its results are committed. By hand are written o
 ```text
 src/api/
 ├── service/             by openapi-to-rust: the types, the interface of the logic, the routes
-├── mod.rs               Service, which joins the logic and the host; with four files beside
+├── mod.rs               Service, which joins the logic and the host; with six files beside
 │                        it the same for every document
 ├── contract.rs          each operation with its marks and with who may call it
 ├── calls.rs             from the arguments of a tool to the logic
@@ -49,7 +49,18 @@ src/api/
 
 **Its code is read, not guessed.** Each name of a type, a field or a method comes from the code of openapi-to-rust and is held against the document. If something does not fit, the program stops. So it knows one line of versions, 0.26.
 
-For this openapi-to-rust gets a copy of the document with a number as each description. By the number a comment leads back to its schema, and then the words are put in its place. So other words in a description never give a type another name.
+For this openapi-to-rust gets a copy of the document with a number as each description. By the number a comment leads back to its schema, and then the words are put in its place. So other words in a description never give a type another name. The words stand in comments, and there a block of code that names no other language gets the name `text`, or `cargo test` would run it; signs that turn the direction of a text are left out, since Rust refuses them.
+
+**Schemas that are the same are one type.** A document that was made of another contract often has one schema under many names. Those that differ only in descriptions become one type, that of the shortest name, and of several the first by the alphabet. Every other name is an alias, `pub type RenewBookResponse = Book;`, and so are the names of the types inside, such as that of a member `code`, and of the builders. The type has the words of the schema that stays; those of the others stand only in the tools. In the copy that openapi-to-rust gets, a reference stands in place of each such schema; the tools are made of the document as it is. These stay apart:
+
+- schemas with different marks: a secret stays one under each name;
+- plain values and lists of them, which are aliases already: a `Title` does not become an `Isbn`;
+- those that stand side by side in one `oneOf` or `anyOf`, or in a list or an `allOf` there, since the logic chooses between them;
+- those of a choice with a `discriminator`, or that its `mapping` names, which may go by their names.
+
+The variants of a `oneOf` are named after the schemas that stay.
+
+**It can be a private module.** The code has no warning when the program does not show it to others, with `unreachable_pub` on too, and `rustfmt` leaves it as it is, whatever its settings are.
 
 **The folder is the program's own.** It takes files out of it that it no longer writes, and stops when it finds one that it did not write, or a link.
 
@@ -62,7 +73,7 @@ It is the same over HTTP and over MCP:
 1. **A layer of the program** around both finds out who calls and puts it into the extensions of the request.
 2. **`Host::call`** gets the operation, its marks, its `security`, those extensions and `Proceed`, the rest of the way. It refuses the call with an answer of its own, or runs the rest and gets its answer. So a journal sees every call, and a transaction begins before the logic and ends by the status.
 3. **The arguments** are held against the limits of the document. An argument that a tool does not have is refused.
-4. **The defaults** are put in.
+4. **The defaults** are put in. A body that may be left out, and was, counts as `{}` when its members have defaults and the contract surely takes an empty one: no member is required, and the schema has no choice or condition. Any other body that was left out stays `None`. A `null` that the contract allows as the body counts as left out. An optional object inside of a body does too: the defaults in it hold only when it is there.
 5. **The logic** is called. It gets by `from_request` what `Host::call` has handed on.
 6. **The answer** of a tool is made of the answer over HTTP, so the two cannot differ: a good one is a structure, with its headers beside the body; an error is a text with the status, the headers and the body.
 
@@ -72,7 +83,7 @@ It is the same over HTTP and over MCP:
 
 **The list of tools** has those for which `Host::shows` says yes, so it is marked as private to the caller. That is no protection: a tool that is not shown can be called, and `Host::call` decides.
 
-**`Host::refuse`** makes the answer when the logic gave none, so the answer has the form that the contract promises. It gets a `Refusal`: a status, a code, and for each wrong argument the code, the place and words. The words never repeat the value. A limit of the document has the same status and code over both ways. The place is named as the caller knows it, `/query/limit` in a request and `/limit` for a tool, and over MCP the words say more, since a model corrects its call by them.
+**`Host::refuse`** makes the answer when the logic gave none, so the answer has the form that the contract promises. It gets a `Refusal`: a status, a code, and for each wrong argument the code, the place and words. The words never repeat the value. A limit of the document has the same status and code over both ways. The place is named as the caller knows it, `/query/limit` in a request and `/limit` for a tool, and over MCP the words say more, since a model corrects its call by them. A value that is none of an enum is told all that are, over both ways and also when it may be null. One of a wrong type gets the error `type` alone, not `enum` for the same place as well. A value that passes the schema and that its type cannot hold is named with its place too, or with the nearest one around it that is known, such as the `oneOf` that it is in.
 
 **A panic** in the logic or in the host comes to `refuse` as 500, `internal_error`, without its text; one in `refuse` itself is a bare 500. So is an answer of the logic that HTTP cannot carry, such as a line break in a header: `refuse` is not asked, and the host sees the status. The first needs `panic = "unwind"`, which is what Cargo does by itself.
 
@@ -83,7 +94,8 @@ A refusal differs where openapi-to-rust judges in a way of its own:
 | What is wrong                                                                        | Over HTTP                | Over MCP                 |
 | ------------------------------------------------------------------------------------ | ------------------------ | ------------------------ |
 | a word in the address where a number belongs                                         | 400, `malformed`         | 422, `type`              |
-| a number in the body that its type cannot hold: `5.0` for an integer, or a too large one | 500                      | 422, `format`            |
+| a number in the body that its type cannot hold, such as a too large one              | 500                      | 422, `format`            |
+| `5.0` for an integer in the body, which JSON Schema allows                           | 500                      | taken as `5`             |
 | a rare limit, such as `contains` or `propertyNames`                                  | 422, `invalid_value`     | 422, a code of its own   |
 
 Over stdio there is no request, so the extensions are empty.
@@ -98,6 +110,7 @@ Over stdio there is no request, so the extensions are empty.
 | `{ web = "http", tool = "mcp", none = "inside" }`  | says for each value of the mark from where alone the operation can be called; `true` and numbers are written as keys too: `{ true = "mcp" }` |
 | `"secret"`                                         | prints `***` for the value in `Debug`                                               |
 | `"read-only"`, `"idempotent"`, `"destructive"`, `"open-world"` | becomes a [hint of the tool](#how-a-tool-is-made)                       |
+| `"host-answers"`                                   | hands the mark of an operation to the host as `"pass"` does, and says that [the host may answer itself](#how-a-tool-is-made) |
 | `"values"`                                         | adds the words about the values of an enum to its description                       |
 | `"input"`                                          | describes an input that has no body                                                 |
 | `"ignore"`                                         | leaves the mark out                                                                 |
@@ -113,7 +126,9 @@ A secret keeps its type, so logic that prints the one field itself still shows i
 - **Its name** is that of the operation: `list_books` for `ListBooks`. Two operations that get one name are refused.
 - **Its arguments** are the parameters and the members of the body, side by side. The body becomes one argument, `body`, when a name would stand twice, when it is no plain object, or when it can be left out while a member of it is required.
 - **Its hints:** `GET` only reads, `PUT` and `DELETE` can be repeated. A mark goes before the method. The two others are written only when the settings name a mark for them, and then an operation without the mark is not destructive, but for `DELETE`, and keeps to its own world. Without such a mark in the settings nothing is said, and a client takes the worst.
-- **Its result** has a schema when every good answer has a body.
+- **Its result** has a schema when every good answer has a body. A client refuses a result that does not fit it. So there is none for an operation with a mark for `"host-answers"`, unless the mark is `false`: there `Host::call` can answer with something of its own, such as 202 and where to approve the call. The result itself is made as always.
+
+**The code compiles only with its own `tools.json`:** it holds a number for the file, so a change in it by hand is an error of the compiler. If the tools cannot be read all the same, such as with another version of `rmcp`, a client gets an error and not an empty list.
 
 ### What is not taken
 
@@ -122,6 +137,7 @@ The program stops and says what to do:
 - **OpenAPI 3.0, and YAML:** they are in [ROADMAP.md](ROADMAP.md).
 - **A body that is not JSON,** such as an uploaded file: MCP cannot carry it. Such an operation can be marked "only over HTTP".
 - **A body or an answer of several types,** since openapi-to-rust would take one of them and say nothing.
+- **A document without a title or a version:** a client of MCP gets both as those of the server.
 - **Webhooks and callbacks,** the requests that a service itself sends.
 - **A reference out of the document,** one into the middle of another schema, and one that leads back to itself.
 - **What the code would lose:** a pattern that Rust does not take, such as one that looks ahead; a default in a place where it cannot be put in; a parameter whose type openapi-to-rust does not understand.
@@ -133,6 +149,8 @@ The program stops and says what to do:
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | leaves the defaults out, and gives the logic an `Option`                    | the logic gets the default, though the type stays an `Option`                   |
 | writes for each `oneOf` how it is read, long code even where the program only writes it | taken out for types that stand only in answers                        |
+| writes the summary alone over a method of the logic, and empty lines when there is none | the summary and the description stand there; without both, only the address |
+| says only that a value is none of an enum                                    | the check of a request names all that are, by the function that the tools use    |
 | derives `Debug` for types with secrets                                      | `Debug` of our own takes its place                                              |
 | takes a parameter whose schema is a reference to a number for a text        | it gets a copy of the document with the schema itself in that place             |
 | gives some marks a meaning of its own, such as that of `pattern` to `x-pattern` | its copy has no marks but `x-enum-varnames` and `x-enum-descriptions`       |

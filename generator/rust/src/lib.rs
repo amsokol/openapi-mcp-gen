@@ -10,9 +10,11 @@ mod defaults;
 mod folder;
 mod kinds;
 mod limits;
+mod names;
 mod needs;
 mod plan;
 mod routes;
+mod same;
 mod secrets;
 mod service;
 mod settings;
@@ -20,6 +22,9 @@ mod settings;
 mod tests;
 mod times;
 mod unread;
+#[path = "../parts/whole.rs"]
+mod whole;
+mod words;
 mod write;
 
 pub use code::Files;

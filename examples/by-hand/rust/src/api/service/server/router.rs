@@ -270,6 +270,15 @@ where
         .route("/readers", ::axum::routing::get(list_readers_handler::<T>))
         .route("/readers/{id}", ::axum::routing::delete(delete_reader_handler::<T>))
         .route("/readers/{id}", ::axum::routing::put(put_reader_handler::<T>))
+        .route("/readers/{id}/card", ::axum::routing::get(get_card_handler::<T>))
+        .route(
+            "/readers/{id}/card/loss",
+            ::axum::routing::post(replace_card_handler::<T>),
+        )
+        .route(
+            "/readers/{id}/card/renewal",
+            ::axum::routing::post(renew_card_handler::<T>),
+        )
         .route("/readers/{id}/letter", ::axum::routing::get(read_letter_handler::<T>))
         .layer(::axum::extract::DefaultBodyLimit::max(2097152usize))
         .with_state(api)
@@ -503,7 +512,7 @@ where
     };
     ::axum::response::IntoResponse::into_response(api.put_reader(id, body).await)
 }
-async fn read_letter_handler<T>(
+async fn get_card_handler<T>(
     ::axum::extract::State(api): ::axum::extract::State<T>,
     __path_result: ::std::result::Result<
         ::axum::extract::Path<::std::collections::HashMap<String, String>>,
@@ -526,6 +535,156 @@ where
             match super::validation::decode_parameter(
                 &raw,
                 super::validation::VALIDATION_TARGET_11_PATH_0,
+                "/path/id",
+                true,
+            ) {
+                Ok(value) => value,
+                Err(rejection) => {
+                    return ::axum::response::IntoResponse::into_response(rejection);
+                }
+            }
+        }
+        None => {
+            return ::axum::response::IntoResponse::into_response(
+                ::axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            );
+        }
+    };
+    ::axum::response::IntoResponse::into_response(api.get_card(id).await)
+}
+async fn replace_card_handler<T>(
+    ::axum::extract::State(api): ::axum::extract::State<T>,
+    __path_result: ::std::result::Result<
+        ::axum::extract::Path<::std::collections::HashMap<String, String>>,
+        ::axum::extract::rejection::PathRejection,
+    >,
+    __request: ::axum::extract::Request,
+) -> ::axum::response::Response
+where
+    T: super::api::ReadersApi + Clone + Send + Sync + 'static,
+{
+    let ::axum::extract::Path(mut __path_values) = match __path_result {
+        Ok(path) => path,
+        Err(_) => {
+            return ::axum::response::IntoResponse::into_response(
+                ::axum::http::StatusCode::BAD_REQUEST,
+            );
+        }
+    };
+    let id: String = match __path_values.remove("id") {
+        Some(raw) => {
+            match super::validation::decode_parameter(
+                &raw,
+                super::validation::VALIDATION_TARGET_13_PATH_0,
+                "/path/id",
+                true,
+            ) {
+                Ok(value) => value,
+                Err(rejection) => {
+                    return ::axum::response::IntoResponse::into_response(rejection);
+                }
+            }
+        }
+        None => {
+            return ::axum::response::IntoResponse::into_response(
+                ::axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            );
+        }
+    };
+    let body: ::std::option::Option<ReplaceCardRequest> = match super::validation::decode_json_body::<
+        ReplaceCardRequest,
+    >(
+            __request,
+            super::validation::VALIDATION_TARGET_12_BODY,
+            "application/json",
+            false,
+            2097152usize,
+        )
+        .await
+    {
+        Ok(body) => body,
+        Err(rejection) => return ::axum::response::IntoResponse::into_response(rejection),
+    };
+    ::axum::response::IntoResponse::into_response(api.replace_card(id, body).await)
+}
+async fn renew_card_handler<T>(
+    ::axum::extract::State(api): ::axum::extract::State<T>,
+    __path_result: ::std::result::Result<
+        ::axum::extract::Path<::std::collections::HashMap<String, String>>,
+        ::axum::extract::rejection::PathRejection,
+    >,
+    __request: ::axum::extract::Request,
+) -> ::axum::response::Response
+where
+    T: super::api::ReadersApi + Clone + Send + Sync + 'static,
+{
+    let ::axum::extract::Path(mut __path_values) = match __path_result {
+        Ok(path) => path,
+        Err(_) => {
+            return ::axum::response::IntoResponse::into_response(
+                ::axum::http::StatusCode::BAD_REQUEST,
+            );
+        }
+    };
+    let id: String = match __path_values.remove("id") {
+        Some(raw) => {
+            match super::validation::decode_parameter(
+                &raw,
+                super::validation::VALIDATION_TARGET_15_PATH_0,
+                "/path/id",
+                true,
+            ) {
+                Ok(value) => value,
+                Err(rejection) => {
+                    return ::axum::response::IntoResponse::into_response(rejection);
+                }
+            }
+        }
+        None => {
+            return ::axum::response::IntoResponse::into_response(
+                ::axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            );
+        }
+    };
+    let body: ::std::option::Option<RenewCardRequest> = match super::validation::decode_json_body::<
+        RenewCardRequest,
+    >(
+            __request,
+            super::validation::VALIDATION_TARGET_14_BODY,
+            "application/json",
+            false,
+            2097152usize,
+        )
+        .await
+    {
+        Ok(body) => body,
+        Err(rejection) => return ::axum::response::IntoResponse::into_response(rejection),
+    };
+    ::axum::response::IntoResponse::into_response(api.renew_card(id, body).await)
+}
+async fn read_letter_handler<T>(
+    ::axum::extract::State(api): ::axum::extract::State<T>,
+    __path_result: ::std::result::Result<
+        ::axum::extract::Path<::std::collections::HashMap<String, String>>,
+        ::axum::extract::rejection::PathRejection,
+    >,
+) -> ::axum::response::Response
+where
+    T: super::api::ReadersApi + Clone + Send + Sync + 'static,
+{
+    let ::axum::extract::Path(mut __path_values) = match __path_result {
+        Ok(path) => path,
+        Err(_) => {
+            return ::axum::response::IntoResponse::into_response(
+                ::axum::http::StatusCode::BAD_REQUEST,
+            );
+        }
+    };
+    let id: String = match __path_values.remove("id") {
+        Some(raw) => {
+            match super::validation::decode_parameter(
+                &raw,
+                super::validation::VALIDATION_TARGET_16_PATH_0,
                 "/path/id",
                 true,
             ) {

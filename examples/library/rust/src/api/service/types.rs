@@ -67,10 +67,7 @@ impl AsRef<str> for TooManyRequestsResponseContentCode {
         self.as_str()
     }
 }
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct SuggestBooksResponseContent {
-    pub books: Vec<Book>,
-}
+pub type SuggestBooksResponseContent = ListBooksResponseContent;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SuggestBooksRequestContent {
     /// What the reader liked.
@@ -623,35 +620,7 @@ impl AsRef<str> for CardNotFoundCode {
         self.as_str()
     }
 }
-/// The library has no such book.
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct BookNotFoundResponseContent {
-    pub code: BookNotFoundResponseContentCode,
-    pub message: String,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
-pub enum BookNotFoundResponseContentCode {
-    #[default]
-    #[serde(rename = "BOOK_NOT_FOUND")]
-    BookNotFound,
-}
-impl BookNotFoundResponseContentCode {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::BookNotFound => "BOOK_NOT_FOUND",
-        }
-    }
-}
-impl ::std::fmt::Display for BookNotFoundResponseContentCode {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-impl AsRef<str> for BookNotFoundResponseContentCode {
-    fn as_ref(&self) -> &str {
-        self.as_str()
-    }
-}
+pub type BookNotFoundResponseContent = BookNotFound;
 /// The library has no such book.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BookNotFound {
@@ -826,3 +795,4 @@ pub struct SubjectVariant2 {
     ///Constraint: minLength=1, maxLength=200
     pub author: String,
 }
+pub type BookNotFoundResponseContentCode = BookNotFoundCode;

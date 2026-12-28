@@ -72,7 +72,7 @@ fn written(document: &Value, methods: &str, types: &str) -> Result<Files, String
     let plan = Plan::read(settings, source("openapi.json", &whole));
     let plan = plan.map_err(|refusal| refusal.to_string())?;
 
-    let numbered = Numbered::new(&plan.document);
+    let numbered = Numbered::new(&plan.joined.document);
     let lines = types
         .lines()
         .map(|line| match line.trim().strip_prefix("/// at ") {
@@ -576,7 +576,7 @@ fn the_words_of_a_document_stand_only_in_comments() -> Result<(), String> {
         source,
     );
     let plan = plan.map_err(|refusal| refusal.to_string())?;
-    let numbered = Numbered::new(&plan.document);
+    let numbered = Numbered::new(&plan.joined.document);
     let number = |place: &str| {
         numbered
             .document
@@ -694,6 +694,45 @@ fn a_default_can_stand_behind_all_of() {
     let files = written(&document(&schemas), ADD, types).unwrap();
     let code = files.get("defaults.rs").unwrap();
     assert!(code.contains("self.pages.get_or_insert(20);"), "{code}");
+}
+
+/// A body with nothing in it takes the place of one that was left out only when the contract
+/// takes such a body.
+#[test]
+fn only_a_body_that_may_be_empty_is_made_when_it_was_left_out() {
+    let types = "
+        /// at Book
+        pub struct Book {
+            /// at Book/properties/pages
+            pub pages: Option<i32>,
+            #[serde(flatten)]
+            pub additional_properties: BTreeMap<String, serde_json::Value>,
+        }
+    ";
+    let is_made = |change: &Value| {
+        let pages = json!({ "type": "integer", "format": "int32", "default": 20 });
+        let mut book = json!({ "type": "object", "properties": { "pages": pages } });
+        let members = book.as_object_mut().unwrap();
+        members.extend(change.as_object().unwrap().clone());
+        let mut document = document(&json!({ "Book": book }));
+        document["paths"]["/books"]["post"]["requestBody"]["required"] = json!(false);
+        let methods = ADD.replace("body: Book", "body: Option<Book>");
+        let files = written(&document, &methods, types).unwrap();
+        let code = files.get("defaults.rs").unwrap();
+        assert!(code.contains("body.fill();"), "{code}");
+        code.contains("if body.is_none() {")
+    };
+    assert!(is_made(&json!({})));
+    assert!(is_made(&json!({ "minProperties": 0, "required": [] })));
+    for change in [
+        json!({ "minProperties": 1 }),
+        json!({ "required": ["title"] }),
+        json!({ "anyOf": [{ "required": ["pages"] }, { "required": ["title"] }] }),
+        json!({ "allOf": [{ "required": ["title"] }] }),
+        json!({ "not": { "maxProperties": 0 } }),
+    ] {
+        assert!(!is_made(&change), "{change}");
+    }
 }
 
 /// Each stands where no member of a structure is written for it.

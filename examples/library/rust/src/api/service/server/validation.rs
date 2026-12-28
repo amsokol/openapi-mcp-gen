@@ -1,4 +1,5 @@
 //! Offline request-schema validators and normalized public rejections.
+//! openapi-mcp-rust has it say of a wrong value what it says over MCP.
 #![allow(dead_code)]
 use super::errors::{InvalidParameter, ProblemDetails, RequestValidationRejection};
 const VALIDATION_SCHEMA: &str = "{\"$defs\":{\"components\":{\"component_BorrowBookRequestContent\":{\"properties\":{\"card\":{\"description\":\"The number on the card of a reader.\",\"format\":\"password\",\"pattern\":\"^[0-9]{8}$\",\"type\":\"string\"},\"pin\":{\"description\":\"The secret number that the reader chose for the card.\",\"format\":\"int32\",\"maximum\":9999,\"minimum\":0,\"type\":\"integer\"},\"reminder\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_Reminder\",\"description\":\"How to tell the reader that the day is near.\"}},\"required\":[\"card\",\"pin\"],\"type\":\"object\"},\"component_Channel\":{\"enum\":[\"letter\",\"phone\"],\"type\":\"string\"},\"component_Genre\":{\"enum\":[\"children\",\"crime\",\"history\",\"poetry\"],\"type\":\"string\"},\"component_Order\":{\"enum\":[\"title\",\"added\"],\"type\":\"string\"},\"component_RemindReadersRequestContent\":{\"properties\":{\"dueBy\":{\"description\":\"The books that are due by this time.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"dueBy\"],\"type\":\"object\"},\"component_Reminder\":{\"description\":\"How to tell a reader that the day of a book is near.\",\"properties\":{\"channel\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_Channel\",\"default\":\"letter\"},\"days\":{\"default\":3,\"description\":\"How many days before.\",\"format\":\"int32\",\"maximum\":14,\"minimum\":1,\"type\":\"integer\"}},\"type\":\"object\"},\"component_Subject\":{\"description\":\"Something that a reader may like.\",\"oneOf\":[{\"properties\":{\"book\":{\"description\":\"A book of the library.\",\"pattern\":\"^97[89][0-9]{10}$\",\"type\":\"string\"}},\"required\":[\"book\"],\"title\":\"book\",\"type\":\"object\"},{\"properties\":{\"author\":{\"maxLength\":200,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"author\"],\"title\":\"author\",\"type\":\"object\"},{\"properties\":{\"genre\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_Genre\"}},\"required\":[\"genre\"],\"title\":\"genre\",\"type\":\"object\"}]},\"component_SuggestBooksRequestContent\":{\"properties\":{\"liked\":{\"description\":\"What the reader liked.\",\"items\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_Subject\"},\"maxItems\":10,\"minItems\":1,\"type\":\"array\"},\"limit\":{\"default\":5,\"description\":\"How many books to give at most.\",\"format\":\"int32\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"liked\"],\"type\":\"object\"}},\"targets\":{\"v0\":{\"description\":\"Only the books of this author.\",\"maxLength\":200,\"minLength\":1,\"type\":\"string\"},\"v1\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_Genre\",\"description\":\"Only the books of this genre.\"},\"v10\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_SuggestBooksRequestContent\"},\"v2\":{\"default\":false,\"description\":\"Only the books that can be borrowed now.\",\"type\":\"boolean\"},\"v3\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_Order\",\"default\":\"title\",\"description\":\"What the books are sorted by.\"},\"v4\":{\"default\":20,\"description\":\"How many books to give at most.\",\"format\":\"int32\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"v5\":{\"description\":\"The number of a book, 13 digits.\",\"pattern\":\"^97[89][0-9]{10}$\",\"type\":\"string\"},\"v6\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_BorrowBookRequestContent\"},\"v7\":{\"description\":\"The number of a book, 13 digits.\",\"pattern\":\"^97[89][0-9]{10}$\",\"type\":\"string\"},\"v8\":{\"pattern\":\"^[a-z0-9]{12}$\",\"type\":\"string\"},\"v9\":{\"$ref\":\"urn:openapi-to-rust:request-validation#/$defs/components/component_RemindReadersRequestContent\"}}},\"$id\":\"urn:openapi-to-rust:request-validation\",\"$schema\":\"https://json-schema.org/draft/2020-12/schema\"}";
@@ -190,13 +191,12 @@ pub(crate) fn validate(
         let violation = InvalidParameter {
             code: code.to_string(),
             location: pointer,
-            message: message.to_string(),
+            message: super::super::super::wrong::right(&error)
+                .unwrap_or_else(|| message.to_string()),
         };
-        if !errors.contains(&violation) {
-            errors.push(violation);
-            if errors.len() == MAX_VALIDATION_ERRORS {
-                break;
-            }
+        super::super::super::wrong::add(&mut errors, violation);
+        if errors.len() == MAX_VALIDATION_ERRORS {
+            break;
         }
     }
     errors

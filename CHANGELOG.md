@@ -44,3 +44,5 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 - Stage 3 of the roadmap is done: both programs have their first release, and mise installs them.
 - The roadmap has a stage for what the use of `openapi-mcp-rust` shows; Go comes after it.
 - The build of a release tries smithy-openapi-marks with the constant that its contract for the tests needs.
+- The example that is written by hand has cards, by which a body with defaults, an answer of the host and schemas that are the same are shown. The gate checks that settings of rustfmt change nothing in the written code.
+- A test of the command line no longer fails now and then with "Text file busy".

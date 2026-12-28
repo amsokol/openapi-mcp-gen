@@ -47,7 +47,7 @@ pub fn lost(
     let mut settled = BTreeSet::new();
     let mut settle = |schema: &str, may_be_left_out: bool| {
         if !may_be_left_out || default(document, schema).is_some() {
-            settled.extend(whole(document, schema));
+            settled.extend(said_of(document, schema));
         }
     };
     for name in types {
@@ -91,7 +91,7 @@ pub fn lost(
 
 /// The places that say something of one value: a schema, what it refers to and what stands
 /// in its `allOf`.
-fn whole(document: &Document, schema: &str) -> BTreeSet<String> {
+pub fn said_of(document: &Document, schema: &str) -> BTreeSet<String> {
     let mut places = BTreeSet::new();
     let mut left = vec![schema.to_owned()];
     while let Some(schema) = left.pop() {

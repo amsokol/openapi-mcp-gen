@@ -4,7 +4,7 @@
             "openWorldHint": false,
             "readOnlyHint": true
         },
-        "description": "Counts the notes by the days or the weeks in which they were written.",
+        "description": "Counts the notes by the time in which they were written.",
         "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -13,7 +13,10 @@
                     "description": "What the notes are counted by.",
                     "enum": [
                         "day",
-                        "week"
+                        "week",
+                        "month",
+                        "quarter",
+                        "year"
                     ],
                     "type": "string"
                 }
@@ -48,7 +51,7 @@
             "openWorldHint": true,
             "readOnlyHint": false
         },
-        "description": "Changes how notes are kept.",
+        "description": "Changes how notes are kept.\n\n```\n{ \"days\": 7 }\n```\n\nA day is the least.",
         "inputSchema": {
             "$defs": {
                 "Address": {
@@ -161,7 +164,8 @@
         "name": "change_notes",
         "outputSchema": {
             "type": "integer"
-        }
+        },
+        "title": "Change\nthe keeping of notes\n"
     },
     {
         "annotations": {
@@ -734,5 +738,166 @@
             "type": "object"
         },
         "name": "put_reader"
+    },
+    {
+        "annotations": {
+            "openWorldHint": false,
+            "readOnlyHint": true
+        },
+        "description": "Gives the card of a reader.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+                "id": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "type": "object"
+        },
+        "name": "get_card",
+        "outputSchema": {
+            "$defs": {
+                "Pin": {
+                    "minLength": 4,
+                    "type": "string"
+                }
+            },
+            "description": "The card of a reader.",
+            "properties": {
+                "months": {
+                    "format": "int32",
+                    "type": "integer"
+                },
+                "number": {
+                    "description": "What stands on it.",
+                    "type": "string"
+                },
+                "pin": {
+                    "$ref": "#/$defs/Pin"
+                }
+            },
+            "required": [
+                "number"
+            ],
+            "type": "object"
+        }
+    },
+    {
+        "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+        },
+        "description": "Gives a new card for one that is lost.",
+        "inputSchema": {
+            "$defs": {
+                "Colour": {
+                    "description": "The colour of a card.",
+                    "enum": [
+                        "blue",
+                        "green"
+                    ],
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false,
+            "properties": {
+                "body": {
+                    "additionalProperties": false,
+                    "properties": {
+                        "colour": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/Colour"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        },
+                        "days": {
+                            "default": 3,
+                            "format": "int32",
+                            "type": "integer"
+                        },
+                        "place": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "place"
+                    ],
+                    "type": "object"
+                },
+                "id": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "type": "object"
+        },
+        "name": "replace_card",
+        "outputSchema": {
+            "$defs": {
+                "Pin": {
+                    "minLength": 4,
+                    "type": "string"
+                }
+            },
+            "description": "The answer of ReplaceCard.",
+            "properties": {
+                "months": {
+                    "format": "int32",
+                    "type": "integer"
+                },
+                "number": {
+                    "description": "The number, which is a new one.",
+                    "type": "string"
+                },
+                "pin": {
+                    "$ref": "#/$defs/Pin"
+                }
+            },
+            "required": [
+                "number"
+            ],
+            "type": "object"
+        }
+    },
+    {
+        "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+        },
+        "description": "Lets a card be good for longer. Somebody at the desk has to agree.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "months": {
+                    "default": 12,
+                    "format": "int32",
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "type": "object"
+        },
+        "name": "renew_card"
     }
 ]

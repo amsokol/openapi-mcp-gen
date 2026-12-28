@@ -1,0 +1,19 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": " ",
+        "version": ""
+    },
+    "paths": {
+        "/books": {
+            "get": {
+                "responses": {
+                    "204": {
+                        "description": "Done."
+                    }
+                },
+                "operationId": "ListBooks"
+            }
+        }
+    }
+}

@@ -135,7 +135,7 @@ pub enum GetBookResponse {
     BadRequest(InvalidRequestResponseContent),
     Unauthorized(UnauthorizedResponseContent),
     Forbidden(ForbiddenResponseContent),
-    NotFound(BookNotFoundResponseContent),
+    NotFound(BookNotFound),
     TooManyRequests(TooManyRequestsResponseContent),
     InternalServerError(InternalErrorResponseContent),
 }
@@ -543,7 +543,7 @@ impl IntoResponse for RemindReadersResponse {
 }
 /// Response for `POST /suggestions` (operationId `SuggestBooks`).
 pub enum SuggestBooksResponse {
-    Ok(SuggestBooksResponseContent),
+    Ok(ListBooksResponseContent),
     BadRequest(InvalidRequestResponseContent),
     Unauthorized(UnauthorizedResponseContent),
     Forbidden(ForbiddenResponseContent),

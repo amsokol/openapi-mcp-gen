@@ -1,0 +1,4 @@
+project: rust
+kind: Fixed
+body: The methods of the interface have the description of the operation, not only its summary, and no empty lines where the document says nothing. A block of code in a description is no longer run by `cargo test`.
+time: 2026-12-28T09:21:41.947177667+01:00

@@ -2,6 +2,7 @@
 //! What happens around each call, over HTTP and over MCP.
 
 use std::{
+    fmt,
     future::{Future, poll_fn},
     panic::{AssertUnwindSafe, catch_unwind},
     pin::Pin,
@@ -152,8 +153,13 @@ impl IntoResponse for Refusal {
 type Answer<'a> = Pin<Box<dyn Future<Output = Response> + Send + 'a>>;
 
 /// The rest of a call: its arguments, the defaults and the logic.
-#[expect(missing_debug_implementations, reason = "there is nothing to print")]
 pub struct Proceed<'a>(&'a (dyn Fn(Extensions) -> Answer<'a> + Send + Sync));
+
+impl fmt::Debug for Proceed<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Proceed").finish_non_exhaustive()
+    }
+}
 
 impl Proceed<'_> {
     /// Does it and gives the answer: that of the logic, or that of [`Host::refuse`] when the

@@ -15,6 +15,7 @@ use syn::{
 
 use crate::limits::{Lost, lost};
 use crate::routes::{Route, routes};
+use crate::words::lines;
 
 /// The files of a folder, by their paths in it, with `/` between the names.
 pub type Files = BTreeMap<String, String>;
@@ -94,11 +95,9 @@ impl Numbered {
                 let words = line.trim_start().strip_prefix("///");
                 if let Some((_, words)) = words.and_then(|line| self.numbered(line)) {
                     let (space, _) = line.split_once("///").unwrap_or_default();
-                    for line in words.trim().replace("\r\n", "\n").split(['\n', '\r']) {
-                        if !words.is_empty() {
-                            told.push_str(format!("{space}/// {line}").trim_end());
-                            told.push('\n');
-                        }
+                    for line in lines(words) {
+                        told.push_str(format!("{space}/// {line}").trim_end());
+                        told.push('\n');
                     }
                 } else if line
                     .split('@')
@@ -232,6 +231,8 @@ pub struct Code {
     pub types: BTreeMap<String, Shape>,
     /// The names of types that something else has too.
     pub twice: Vec<String>,
+    /// The names of all that is no type of the service, but stands beside them.
+    pub others: Vec<String>,
     /// The limits of requests that it does not look at.
     pub lost: Vec<Lost>,
 }
@@ -297,12 +298,14 @@ impl Code {
         }
         others.sort();
         others.dedup();
-        others.retain(|name| types.contains_key(name));
+        let mut twice = others.clone();
+        twice.retain(|name| types.contains_key(name));
         Ok(Self {
             interfaces,
             routes: routes(files)?,
             types,
-            twice: others,
+            twice,
+            others,
             lost: lost(files, numbered)?,
         })
     }

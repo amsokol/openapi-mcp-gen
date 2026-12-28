@@ -23,13 +23,16 @@ use rmcp::{
     service::RequestContext,
 };
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Number, Value, json};
+use serde_path_to_error::Segment;
 
 use super::{
     Defaults, Host, Logic, OPERATIONS, Operation, Refusal,
     call::{answer, is_shown},
-    calls::{Calls, INSTRUCTIONS, NAME, VERSION},
+    calls::{Calls, INSTRUCTIONS, NAME, SUMS, VERSION},
     service::InvalidParameter,
+    whole::sum,
+    wrong::{add, right},
 };
 
 /// The answer to a call, or why its arguments are not taken.
@@ -51,27 +54,61 @@ impl<T: Logic, H: Host> Tools<T, H> {
 struct Entry {
     operation: &'static Operation,
     tool: Tool,
-    check: Option<jsonschema::Validator>,
+    check: jsonschema::Validator,
 }
 
-static TOOLS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
-    let tools: Vec<Tool> = serde_json::from_str(include_str!("tools.json")).unwrap_or_default();
-    let entries = tools.into_iter().filter_map(|tool| {
+const TOLD: &str = include_str!("tools.json");
+
+/// The code does not compile with another `tools.json` than the one that was written with it:
+/// have openapi-mcp-rust write it anew.
+#[allow(long_running_const_eval, reason = "a contract can have many tools")]
+const TOOLS_JSON_IS_AS_IT_WAS_WRITTEN: [(); 1] = [(); is_written(TOLD) as usize];
+
+/// Whether it is the text that was written, with whatever ends of the lines.
+const fn is_written(text: &str) -> bool {
+    let sum = sum(text.as_bytes());
+    sum == SUMS[0] || sum == SUMS[1]
+}
+
+static TOOLS: LazyLock<Result<Vec<Entry>, String>> = LazyLock::new(|| {
+    let [()] = TOOLS_JSON_IS_AS_IT_WAS_WRITTEN;
+    entries(TOLD)
+});
+
+/// The tools, or why there are none: a client is not told of an empty list then.
+fn told() -> Result<&'static [Entry], ErrorData> {
+    let tools = TOOLS.as_deref();
+    tools.map_err(|error| ErrorData::internal_error(format!("tools.json: {error}"), None))
+}
+
+/// The tools that stand in a text, each with its operation.
+fn entries(text: &str) -> Result<Vec<Entry>, String> {
+    let tools: Vec<Tool> = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let entries = tools.into_iter().map(|tool| {
         let mut operations = OPERATIONS.iter();
-        let operation = operations.find(|operation| operation.tool == Some(&*tool.name))?;
+        let operation = operations.find(|operation| operation.tool == Some(&*tool.name));
+        let operation =
+            operation.ok_or_else(|| format!("no operation has the tool `{}`", tool.name))?;
         let check = jsonschema::options()
             .with_draft(jsonschema::Draft::Draft202012)
             .should_validate_formats(true)
             .with_pattern_options(jsonschema::PatternOptions::regex())
-            .build(&Value::Object((*tool.input_schema).clone()));
-        Some(Entry {
+            .build(&Value::Object((*tool.input_schema).clone()))
+            .map_err(|error| format!("the schema of `{}` cannot be used: {error}", tool.name))?;
+        Ok(Entry {
             operation,
             tool,
-            check: check.ok(),
+            check,
         })
     });
-    entries.collect()
-});
+    let entries: Vec<Entry> = entries.collect::<Result<_, String>>()?;
+    for name in OPERATIONS.iter().filter_map(|operation| operation.tool) {
+        if !entries.iter().any(|entry| entry.tool.name == name) {
+            return Err(format!("the tool `{name}` is not there"));
+        }
+    }
+    Ok(entries)
+}
 
 impl<T: Logic, H: Host> ServerHandler for Tools<T, H> {
     fn get_info(&self) -> ServerConfig {
@@ -92,7 +129,7 @@ impl<T: Logic, H: Host> ServerHandler for Tools<T, H> {
     ) -> Result<ListToolsResult, ErrorData> {
         let request = request(&context);
         let mut tools = Vec::new();
-        for entry in TOOLS.iter() {
+        for entry in told()? {
             if is_shown(&self.host, entry.operation, &request).await {
                 tools.push(entry.tool.clone());
             }
@@ -108,7 +145,7 @@ impl<T: Logic, H: Host> ServerHandler for Tools<T, H> {
         call: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let Some(entry) = TOOLS.iter().find(|entry| entry.tool.name == call.name) else {
+        let Some(entry) = told()?.iter().find(|entry| entry.tool.name == call.name) else {
             let unknown = format!("Unknown tool: {}", call.name);
             return Err(ErrorData::invalid_params(unknown, None));
         };
@@ -156,14 +193,27 @@ impl Arguments {
     }
 }
 
-fn read<V: DeserializeOwned>(name: &str, value: Value) -> Result<V, Refusal> {
+fn read<V: DeserializeOwned>(name: &str, mut value: Value) -> Result<V, Refusal> {
+    let read = serde_path_to_error::deserialize(&value).or_else(|_| {
+        // Only now, since a number that may have a fraction, or may be anything, is to come as
+        // it was sent. When one beside it has to be changed, it is too.
+        unfractioned(&mut value);
+        serde_path_to_error::deserialize(&value)
+    });
     // The reason itself would hold the value, which may be a secret.
-    serde_json::from_value(value).map_err(|_| {
-        let location = if name.is_empty() {
-            String::new()
-        } else {
-            format!("/{}", pointer(name))
-        };
+    read.map_err(|error: serde_path_to_error::Error<_>| {
+        let mut location = String::new();
+        if !name.is_empty() {
+            let _ = write!(location, "/{}", pointer(name));
+        }
+        for step in error.path() {
+            let _ = match step {
+                Segment::Seq { index } => write!(location, "/{index}"),
+                Segment::Map { key } => write!(location, "/{}", pointer(key)),
+                // What is wrong lies deeper, and this is as near as it is known.
+                Segment::Enum { .. } | Segment::Unknown => break,
+            };
+        }
         let error = InvalidParameter {
             code: "format".to_owned(),
             location,
@@ -181,34 +231,50 @@ fn pointer(name: &str) -> String {
 
 /// Holds the arguments against the schema of the tool, before the logic sees them.
 fn checked(entry: &Entry, arguments: JsonObject) -> Result<Arguments, Refusal> {
-    let Some(check) = &entry.check else {
-        return Err(Refusal {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            code: "generated_contract_error".to_owned(),
-            errors: Vec::new(),
-        });
-    };
     let whole = Value::Object(arguments);
     // As many problems at once as over HTTP, with codes of the same kind. The text says more,
     // since a model corrects its call by it, but holds no value, which may be a secret.
-    let errors = check.iter_errors(&whole).take(16);
-    let errors = errors.map(|error| {
+    let mut errors = Vec::new();
+    for error in entry.check.iter_errors(&whole) {
         let mut location = error.instance_path().to_string();
         if let ValidationErrorKind::Required { property } = error.kind() {
             let property = property.as_str().unwrap_or_default();
             location = format!("{location}/{}", pointer(property));
         }
-        InvalidParameter {
+        let wrong = InvalidParameter {
             code: snake(error.kind().keyword()),
             location,
-            message: error.masked().to_string(),
+            message: right(&error).unwrap_or_else(|| error.masked().to_string()),
+        };
+        add(&mut errors, wrong);
+        if errors.len() == 16 {
+            break;
         }
-    });
-    let mut errors: Vec<_> = errors.collect();
+    }
     errors.sort_by(|left, right| left.location.cmp(&right.location));
     match whole {
         Value::Object(arguments) if errors.is_empty() => Ok(Arguments(arguments)),
         _ => Err(refusal(errors)),
+    }
+}
+
+/// Writes `5` for `5.0`. For JSON Schema both are an integer, and for a type of Rust only the
+/// first is.
+fn unfractioned(value: &mut Value) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(unfractioned),
+        Value::Object(members) => members.values_mut().for_each(unfractioned),
+        Value::Number(number) if number.is_f64() => {
+            let whole = number.as_f64().filter(|number| number.fract() == 0.0);
+            let digits = whole.map_or_default(|whole| format!("{whole:.0}"));
+            // A larger one stays as it is.
+            if let Ok(whole) = digits.parse::<i64>() {
+                *number = Number::from(whole);
+            } else if let Ok(whole) = digits.parse::<u64>() {
+                *number = Number::from(whole);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -285,14 +351,42 @@ fn good(
 
 #[cfg(test)]
 mod tests {
-    use super::{OPERATIONS, TOOLS};
+    use serde_json::{Value, json};
+
+    use super::{OPERATIONS, TOLD, TOOLS, entries, is_written};
 
     #[test]
-    fn every_tool_is_there_and_can_be_checked() {
+    fn every_tool_is_there() {
         let named = OPERATIONS
             .iter()
             .filter(|operation| operation.tool.is_some());
-        assert_eq!(TOOLS.len(), named.count());
-        assert!(TOOLS.iter().all(|entry| entry.check.is_some()));
+        let tools = TOOLS.as_ref().map(Vec::len);
+        assert_eq!(tools, Ok(named.count()));
+    }
+
+    #[test]
+    fn a_change_in_the_tools_is_seen() {
+        let unix = TOLD.replace("\r\n", "\n");
+        assert!(is_written(&unix));
+        assert!(is_written(&unix.replace('\n', "\r\n")));
+        assert!(!is_written(&unix.replacen('[', "[ ", 1)));
+        assert!(!is_written(&unix.replace(']', "")));
+        assert!(!is_written(""));
+    }
+
+    #[test]
+    fn tools_that_cannot_be_read_are_not_passed_over() {
+        let other = json!([{ "name": "", "inputSchema": { "type": "object" } }]);
+        let mut texts = vec!["[{".to_owned(), other.to_string()];
+        let mut all: Vec<Value> = serde_json::from_str(TOLD).unwrap_or_default();
+        if let Some(tool) = all.first_mut() {
+            tool["inputSchema"] = json!({ "type": "object", "pattern": "(" });
+            texts.push(json!(all).to_string());
+            all.remove(0);
+            texts.push(json!(all).to_string());
+        }
+        for text in texts {
+            assert!(entries(&text).is_err(), "{text}");
+        }
     }
 }

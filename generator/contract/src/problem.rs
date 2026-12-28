@@ -39,6 +39,12 @@ impl Problem {
             ..self
         }
     }
+
+    /// The part of the file that it is said of, when it is one.
+    #[must_use]
+    pub fn part(&self) -> Option<&str> {
+        self.shape.as_deref()
+    }
 }
 
 impl fmt::Display for Problem {

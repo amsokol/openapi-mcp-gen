@@ -10,6 +10,8 @@ pub struct Marks {
     pub audit: Option<&'static str>,
     /// The mark `x-hidden`.
     pub hidden: Option<bool>,
+    /// The mark `x-needs-approval`.
+    pub needs_approval: Option<bool>,
     /// The mark `x-owner`.
     pub owner: Option<&'static str>,
     /// The mark `x-topics`.
@@ -21,6 +23,7 @@ pub struct Marks {
 const NO_MARKS: Marks = Marks {
     audit: None,
     hidden: None,
+    needs_approval: None,
     owner: None,
     topics: None,
     weight: None,
@@ -210,6 +213,69 @@ pub static OPERATIONS: &[Operation] = &[
             ..NO_MARKS
         },
         route: "/readers/{id}",
+        headers: &[],
+        answer_apart: false,
+    },
+    Operation {
+        id: "getCard",
+        method: "GET",
+        path: "/readers/{id}/card",
+        over_http: true,
+        tool: Some("get_card"),
+        security: &[
+            &[
+                Requirement {
+                    scheme: "card",
+                    scopes: &[],
+                },
+            ],
+        ],
+        marks: Marks {
+            needs_approval: Some(false),
+            ..NO_MARKS
+        },
+        route: "/readers/{id}/card",
+        headers: &[],
+        answer_apart: false,
+    },
+    Operation {
+        id: "replaceCard",
+        method: "POST",
+        path: "/readers/{id}/card/loss",
+        over_http: true,
+        tool: Some("replace_card"),
+        security: &[
+            &[
+                Requirement {
+                    scheme: "card",
+                    scopes: &[],
+                },
+            ],
+        ],
+        marks: NO_MARKS,
+        route: "/readers/{id}/card/loss",
+        headers: &[],
+        answer_apart: false,
+    },
+    Operation {
+        id: "renewCard",
+        method: "POST",
+        path: "/readers/{id}/card/renewal",
+        over_http: true,
+        tool: Some("renew_card"),
+        security: &[
+            &[
+                Requirement {
+                    scheme: "card",
+                    scopes: &[],
+                },
+            ],
+        ],
+        marks: Marks {
+            needs_approval: Some(true),
+            ..NO_MARKS
+        },
+        route: "/readers/{id}/card/renewal",
         headers: &[],
         answer_apart: false,
     },

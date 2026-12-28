@@ -21,6 +21,183 @@ mod tri_state_serde {
         T::deserialize(de).map(Some)
     }
 }
+pub type ReplaceCardResponse = Card;
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ReplaceCardRequest {
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub colour: Option<Option<Colour>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<i32>,
+    pub place: String,
+}
+impl ReplaceCardRequest {
+    /// Construct this request with every required wire field.
+    pub fn new(place: String) -> Self {
+        Self {
+            place,
+            colour: None,
+            days: None,
+        }
+    }
+    /// Start a dependency-free builder with every required wire field.
+    pub fn builder(place: String) -> ReplaceCardRequestBuilder {
+        ReplaceCardRequestBuilder::new(place)
+    }
+}
+///Dependency-free builder for [`ReplaceCardRequest`].
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct ReplaceCardRequestBuilder {
+    value: ReplaceCardRequest,
+}
+impl ReplaceCardRequestBuilder {
+    /// Start a builder with every required wire field.
+    pub fn new(place: String) -> Self {
+        Self {
+            value: ReplaceCardRequest::new(place),
+        }
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "colour", "` request field to a value."
+    )]
+    pub fn colour(mut self, colour: Colour) -> Self {
+        self.value.colour = Some(Some(colour));
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "colour", "` request field to JSON null."
+    )]
+    pub fn colour_null(mut self) -> Self {
+        self.value.colour = Some(None);
+        self
+    }
+    #[doc = concat!("Omit the optional nullable `", "colour", "` request field.")]
+    pub fn colour_absent(mut self) -> Self {
+        self.value.colour = None;
+        self
+    }
+    #[doc = concat!("Set the optional `", "days", "` request field.")]
+    pub fn days(mut self, days: i32) -> Self {
+        self.value.days = Some(days);
+        self
+    }
+    /// Finish building the request model.
+    pub fn build(self) -> ReplaceCardRequest {
+        self.value
+    }
+}
+/// The colour of a card.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum Colour {
+    #[default]
+    #[serde(rename = "blue")]
+    Blue,
+    #[serde(rename = "green")]
+    Green,
+}
+impl Colour {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Blue => "blue",
+            Self::Green => "green",
+        }
+    }
+}
+impl ::std::fmt::Display for Colour {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for Colour {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+pub type ReplaceCardLate = RenewCardLate;
+pub type ReplaceCardConflict = RenewCardConflict;
+pub type ReplaceCardBlocked = RenewCardBlocked;
+pub type RenewCardResponse = Card;
+/// Why RenewCard is not done.
+#[derive(Debug, Clone)]
+pub enum RenewCardConflict {
+    RenewCardBlocked(RenewCardBlocked),
+    RenewCardLate(RenewCardLate),
+}
+impl Serialize for RenewCardConflict {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::RenewCardBlocked(value) => {
+                serde::Serialize::serialize(value, serializer)
+            }
+            Self::RenewCardLate(value) => serde::Serialize::serialize(value, serializer),
+        }
+    }
+}
+/// It is too late for RenewCard.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct RenewCardLate {
+    pub code: RenewCardLateCode,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum RenewCardLateCode {
+    #[default]
+    #[serde(rename = "LATE")]
+    Late,
+}
+impl RenewCardLateCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Late => "LATE",
+        }
+    }
+}
+impl ::std::fmt::Display for RenewCardLateCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for RenewCardLateCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+/// RenewCard is not for a card that is blocked.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct RenewCardBlocked {
+    pub code: RenewCardBlockedCode,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum RenewCardBlockedCode {
+    #[default]
+    #[serde(rename = "BLOCKED")]
+    Blocked,
+}
+impl RenewCardBlockedCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Blocked => "BLOCKED",
+        }
+    }
+}
+impl ::std::fmt::Display for RenewCardBlockedCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for RenewCardBlockedCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
 pub type ListReadersResponse = Vec<Reader>;
 /// A reader of the library.
 #[derive(Clone, Deserialize, Serialize)]
@@ -157,7 +334,6 @@ pub struct ReaderAnswers {
     #[serde(flatten)]
     pub additional_properties: std::collections::BTreeMap<String, String>,
 }
-pub type Pin = String;
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Key {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -444,6 +620,17 @@ pub struct Address {
     #[serde(rename = "street-name", skip_serializing_if = "Option::is_none")]
     pub street_name: Option<String>,
 }
+/// The card of a reader.
+#[derive(Clone, Deserialize, Serialize)]
+pub struct Card {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub months: Option<i32>,
+    /// What stands on it.
+    pub number: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pin: Option<Pin>,
+}
+pub type Pin = String;
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
 pub struct Branch {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -704,3 +891,12 @@ pub struct NoteFromVariant2 {
 pub struct Problem {
     pub message: String,
 }
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct RenewCardRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub months: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+pub type ReplaceCardBlockedCode = RenewCardBlockedCode;
+pub type ReplaceCardLateCode = RenewCardLateCode;

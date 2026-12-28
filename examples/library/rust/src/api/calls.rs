@@ -16,6 +16,11 @@ pub(super) const VERSION: &str = "2026-12-27";
 /// What the server says of itself.
 pub(super) const INSTRUCTIONS: &str = "Lends the books of a small town library.";
 
+/// By these numbers `tools.json` is known, with either end of its lines.
+pub(super) const SUMS: [u128; 2] = [
+    0x45b5_c950_714f_6339_b541_4e9b_ba63_86c9, 0x6560_df23_d4ab_5f04_326c_15aa_a059_7efb,
+];
+
 /// The way to the logic. The functions beside it have the names of the operations.
 pub(super) struct Calls;
 

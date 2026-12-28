@@ -36,6 +36,15 @@ impl<T: service::NotesApi> service::NotesApi for Defaults<T> {
         mut body: Option<service::ChangeNotesRequest>,
     ) -> service::ChangeNotesServerResponse {
         super::call::reached();
+        if body.is_none() {
+            body = Some(service::ChangeNotesRequest {
+                about: None,
+                days: None,
+                places: None,
+                tree: None,
+                way: None,
+            });
+        }
         body.fill();
         self.0.change_notes(body).await
     }
@@ -89,6 +98,34 @@ impl<T: service::ReadersApi> service::ReadersApi for Defaults<T> {
         super::call::reached();
         body.fill();
         self.0.put_reader(id, body).await
+    }
+    async fn get_card(&self, id: String) -> service::GetCardResponse {
+        super::call::reached();
+        self.0.get_card(id).await
+    }
+    async fn replace_card(
+        &self,
+        id: String,
+        mut body: Option<service::ReplaceCardRequest>,
+    ) -> service::ReplaceCardServerResponse {
+        super::call::reached();
+        body.fill();
+        self.0.replace_card(id, body).await
+    }
+    async fn renew_card(
+        &self,
+        id: String,
+        mut body: Option<service::RenewCardRequest>,
+    ) -> service::RenewCardServerResponse {
+        super::call::reached();
+        if body.is_none() {
+            body = Some(service::RenewCardRequest {
+                months: None,
+                reason: None,
+            });
+        }
+        body.fill();
+        self.0.renew_card(id, body).await
     }
     async fn read_letter(&self, id: String) -> service::ReadLetterResponse {
         super::call::reached();
@@ -233,6 +270,18 @@ impl Fill for service::Reader {
         self.address.fill();
         self.home.fill();
         self.key.fill();
+    }
+}
+
+impl Fill for service::RenewCardRequest {
+    fn fill(&mut self) {
+        self.months.get_or_insert(12);
+    }
+}
+
+impl Fill for service::ReplaceCardRequest {
+    fn fill(&mut self) {
+        self.days.get_or_insert(3);
     }
 }
 

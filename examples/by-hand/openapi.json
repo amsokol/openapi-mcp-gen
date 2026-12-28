@@ -244,13 +244,181 @@
                 }
             }
         },
+        "/readers/{id}/card": {
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
+            "get": {
+                "operationId": "getCard",
+                "tags": [
+                    "Readers"
+                ],
+                "description": "Gives the card of a reader.",
+                "x-needs-approval": false,
+                "responses": {
+                    "200": {
+                        "description": "The card.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Card"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/readers/{id}/card/renewal": {
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
+            "post": {
+                "operationId": "renewCard",
+                "tags": [
+                    "Readers"
+                ],
+                "description": "Lets a card be good for longer. Somebody at the desk has to agree.",
+                "x-needs-approval": true,
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "months": {
+                                        "type": "integer",
+                                        "format": "int32",
+                                        "default": 12
+                                    },
+                                    "reason": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The card as it is now.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RenewCardResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The card cannot be renewed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RenewCardConflict"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/readers/{id}/card/loss": {
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
+            "post": {
+                "operationId": "replaceCard",
+                "tags": [
+                    "Readers"
+                ],
+                "description": "Gives a new card for one that is lost.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "place"
+                                ],
+                                "properties": {
+                                    "colour": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/components/schemas/Colour"
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ]
+                                    },
+                                    "place": {
+                                        "type": "string"
+                                    },
+                                    "days": {
+                                        "type": "integer",
+                                        "format": "int32",
+                                        "default": 3
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The new card.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReplaceCardResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "There is no new card.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReplaceCardConflict"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/notes": {
             "get": {
                 "operationId": "countNotes",
                 "tags": [
                     "Notes"
                 ],
-                "description": "Counts the notes by the days or the weeks in which they were written.",
+                "description": "Counts the notes by the time in which they were written.",
                 "parameters": [
                     {
                         "name": "by",
@@ -260,7 +428,10 @@
                             "type": "string",
                             "enum": [
                                 "day",
-                                "week"
+                                "week",
+                                "month",
+                                "quarter",
+                                "year"
                             ],
                             "default": "day"
                         }
@@ -323,7 +494,8 @@
                 "tags": [
                     "Notes"
                 ],
-                "description": "Changes how notes are kept.",
+                "summary": "Change\nthe keeping of notes\n",
+                "description": "Changes how notes are kept.\n\n```\n{ \"days\": 7 }\n```\n\nA day is the least.",
                 "x-readonly": false,
                 "x-asks-others": true,
                 "x-idempotent": true,
@@ -755,6 +927,164 @@
                         "type": "integer",
                         "format": "int32",
                         "default": 5
+                    }
+                }
+            },
+            "Card": {
+                "type": "object",
+                "description": "The card of a reader.",
+                "required": [
+                    "number"
+                ],
+                "properties": {
+                    "number": {
+                        "type": "string",
+                        "description": "What stands on it."
+                    },
+                    "months": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pin": {
+                        "$ref": "#/components/schemas/Pin"
+                    }
+                }
+            },
+            "Colour": {
+                "type": "string",
+                "description": "The colour of a card.",
+                "enum": [
+                    "blue",
+                    "green"
+                ]
+            },
+            "RenewCardResponse": {
+                "type": "object",
+                "description": "The answer of RenewCard.",
+                "required": [
+                    "number"
+                ],
+                "properties": {
+                    "number": {
+                        "type": "string",
+                        "description": "The number, which stays."
+                    },
+                    "months": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pin": {
+                        "$ref": "#/components/schemas/Pin"
+                    }
+                }
+            },
+            "ReplaceCardResponse": {
+                "type": "object",
+                "description": "The answer of ReplaceCard.",
+                "required": [
+                    "number"
+                ],
+                "properties": {
+                    "number": {
+                        "type": "string",
+                        "description": "The number, which is a new one."
+                    },
+                    "months": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pin": {
+                        "$ref": "#/components/schemas/Pin"
+                    }
+                }
+            },
+            "RenewCardConflict": {
+                "description": "Why RenewCard is not done.",
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/RenewCardBlocked"
+                    },
+                    {
+                        "$ref": "#/components/schemas/RenewCardLate"
+                    }
+                ]
+            },
+            "RenewCardBlocked": {
+                "type": "object",
+                "description": "RenewCard is not for a card that is blocked.",
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "const": "BLOCKED"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RenewCardLate": {
+                "type": "object",
+                "description": "It is too late for RenewCard.",
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "const": "LATE"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ReplaceCardConflict": {
+                "description": "Why ReplaceCard is not done.",
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/ReplaceCardBlocked"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ReplaceCardLate"
+                    }
+                ]
+            },
+            "ReplaceCardBlocked": {
+                "type": "object",
+                "description": "ReplaceCard is not for a card that is blocked.",
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "const": "BLOCKED"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ReplaceCardLate": {
+                "type": "object",
+                "description": "It is too late for ReplaceCard.",
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "const": "LATE"
+                    },
+                    "message": {
+                        "type": "string"
                     }
                 }
             }

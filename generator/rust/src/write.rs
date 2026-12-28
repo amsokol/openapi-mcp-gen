@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use openapi_mcp_contract::{Mark, Refusal, Report, Tool, mark_name, write};
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
 use serde_json::{Value, json};
-use syn::Ident;
+use syn::{Ident, LitInt};
 
 use crate::calls::{Call, Part, calls, placed};
 use crate::code::{Code, Files, Form};
@@ -15,9 +15,11 @@ use crate::kinds::mistaken;
 use crate::limits::unchecked;
 use crate::needs::needs;
 use crate::routes::{handler, keep};
+use crate::same::Joined;
 use crate::secrets::secrets;
 use crate::service::{Service, unknown};
 use crate::unread::unread;
+use crate::whole::sum;
 use crate::{Failure, Plan};
 
 /// The first line of each file in Rust. By it the program knows its own files.
@@ -33,12 +35,14 @@ pub const NEEDS: &str = "REQUIRED_DEPS.toml";
 pub const TOOLS: &str = "tools.json";
 
 /// The files that are the same for every contract.
-const FIXED: [(&str, &str); 5] = [
+const FIXED: [(&str, &str); 7] = [
     ("call.rs", include_str!("../parts/call.rs")),
     ("mod.rs", include_str!("../parts/mod.rs")),
     ("operation.rs", include_str!("../parts/operation.rs")),
     ("routes.rs", include_str!("../parts/routes.rs")),
     ("tools.rs", include_str!("../parts/tools.rs")),
+    ("whole.rs", include_str!("../parts/whole.rs")),
+    ("wrong.rs", include_str!("../parts/wrong.rs")),
 ];
 
 /// Has openapi-to-rust write the service, and puts all files of the module together, by
@@ -48,7 +52,21 @@ const FIXED: [(&str, &str); 5] = [
 ///
 /// What of the document has no form in the code, or what of the code is not known.
 pub fn files(plan: &Plan) -> Result<Files, Failure> {
-    join(plan, Service::write(plan)?)
+    let made = |plan: &Plan| join(plan, Service::write(plan)?);
+    match made(plan) {
+        Err(Failure::Refused(refusal)) if !plan.joined.is_same() => {
+            // A problem of a schema stands in each that is the same, and all are to be told.
+            let apart = Plan {
+                joined: Joined::apart(&plan.document),
+                ..plan.clone()
+            };
+            Err(match made(&apart) {
+                Err(Failure::Refused(apart)) => plan.joined.all(&refusal, &apart).into(),
+                _ => refusal.into(),
+            })
+        }
+        made => made,
+    }
 }
 
 /// Writes our files beside those of the service.
@@ -63,7 +81,7 @@ pub fn join(plan: &Plan, service: Service) -> Result<Files, Failure> {
     }
     let code = placed(&plan.operations, code).map_err(|what| unknown(&what))?;
     let calls = calls(&plan.operations, &code).map_err(|what| unknown(&what))?;
-    mistaken(&plan.document, &code, &calls, &mut report);
+    mistaken(&plan.joined.document, &code, &calls, &mut report);
     one_name(&code, &mut report);
     if !report.problems.is_empty() {
         return Err(Refusal::from(report.problems).into());
@@ -76,9 +94,15 @@ pub fn join(plan: &Plan, service: Service) -> Result<Files, Failure> {
         .map(|call| handler(&call.method.signature.ident))
         .collect();
     keep(&mut files, &open).map_err(|what| unknown(&what))?;
-    let document = &plan.document;
+    let tools = plan
+        .operations
+        .iter()
+        .filter_map(|operation| operation.tool.as_ref());
+    let tools: Vec<&Value> = tools.map(|tool| &tool.told).collect();
+    let tools = write(&tools).map_err(|error| error.to_string())?;
+    let document = &plan.joined.document;
     let written = [
-        ("calls.rs", ways(plan, &calls)),
+        ("calls.rs", ways(plan, &calls, &tools)),
         (
             "defaults.rs",
             defaults(document, &code, &calls, &mut report),
@@ -115,12 +139,6 @@ pub fn join(plan: &Plan, service: Service) -> Result<Files, Failure> {
     for (path, tokens) in written {
         all.insert(path.to_owned(), format!("{OWN}{}", printed(path, &tokens)?));
     }
-    let tools = plan
-        .operations
-        .iter()
-        .filter_map(|operation| operation.tool.as_ref());
-    let tools: Vec<&Value> = tools.map(|tool| &tool.told).collect();
-    let tools = write(&tools).map_err(|error| error.to_string())?;
     all.insert(TOOLS.to_owned(), tools);
     Ok(all)
 }
@@ -228,8 +246,18 @@ fn apart(code: &str) -> String {
     text
 }
 
+/// A number as people write a long one, `0x0123_4567_89ab_cdef`.
+fn number(number: u128) -> LitInt {
+    let parts =
+        [112, 96, 80, 64, 48, 32, 16, 0].map(|place| format!("{:04x}", (number >> place) & 0xffff));
+    LitInt::new(&format!("0x{}", parts.join("_")), Span::call_site())
+}
+
 /// Writes the module `calls`.
-fn ways(plan: &Plan, calls: &[Call<'_>]) -> TokenStream {
+fn ways(plan: &Plan, calls: &[Call<'_>], told: &str) -> TokenStream {
+    // git can give a file the ends of lines of the system.
+    let sums = [told.to_owned(), told.replace('\n', "\r\n")];
+    let sums = sums.map(|told| number(sum(told.as_bytes())));
     let about = |key: &str| plan.document.text("/info", key);
     let (name, version) = (about("title"), about("version"));
     let words = [about("description"), about("summary")];
@@ -262,6 +290,8 @@ fn ways(plan: &Plan, calls: &[Call<'_>]) -> TokenStream {
             pub(super) const VERSION: &str = #version;
             /// What the server says of itself.
             pub(super) const INSTRUCTIONS: &str = #instructions;
+            /// By these numbers `tools.json` is known, with either end of its lines.
+            pub(super) const SUMS: [u128; 2] = [#(#sums),*];
 
             /// The way to the logic.
             pub(super) struct Calls;
@@ -288,6 +318,8 @@ fn ways(plan: &Plan, calls: &[Call<'_>]) -> TokenStream {
         pub(super) const VERSION: &str = #version;
         /// What the server says of itself.
         pub(super) const INSTRUCTIONS: &str = #instructions;
+        /// By these numbers `tools.json` is known, with either end of its lines.
+        pub(super) const SUMS: [u128; 2] = [#(#sums),*];
 
         /// The way to the logic. The functions beside it have the names of the operations.
         pub(super) struct Calls;

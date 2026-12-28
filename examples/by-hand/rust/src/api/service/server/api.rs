@@ -12,29 +12,44 @@ pub enum CountNotesBy {
     Day,
     #[serde(rename = "week")]
     Week,
+    #[serde(rename = "month")]
+    Month,
+    #[serde(rename = "quarter")]
+    Quarter,
+    #[serde(rename = "year")]
+    Year,
 }
 /// Operations under the `Notes` tag.
 #[async_trait::async_trait]
 pub trait NotesApi: Send + Sync + 'static {
-    ///
+    /// Counts the notes by the time in which they were written.
     ///
     /// `GET /notes`
     async fn count_notes(
         &self,
         by: ::std::option::Option<CountNotesBy>,
     ) -> CountNotesServerResponse;
+    /// Change
+    /// the keeping of notes
     ///
+    /// Changes how notes are kept.
+    ///
+    /// ```text
+    /// { "days": 7 }
+    /// ```
+    ///
+    /// A day is the least.
     ///
     /// `PATCH /notes`
     async fn change_notes(
         &self,
         body: Option<ChangeNotesRequest>,
     ) -> ChangeNotesServerResponse;
-    ///
+    /// Adds notes, several at once.
     ///
     /// `POST /notes`
     async fn add_notes(&self, body: Option<AddNotesRequest>) -> AddNotesResponse;
-    ///
+    /// Gives a note.
     ///
     /// `GET /notes/{id}`
     async fn get_note(&self, id: i64) -> GetNoteResponse;
@@ -44,6 +59,8 @@ pub trait NotesApi: Send + Sync + 'static {
 pub trait ReadersApi: Send + Sync + 'static {
     /// List the readers
     ///
+    /// Gives the readers, one page at a time.
+    ///
     /// `GET /readers`
     async fn list_readers(
         &self,
@@ -52,11 +69,11 @@ pub trait ReadersApi: Send + Sync + 'static {
         x_trace_id: ::std::option::Option<String>,
         lang: ::std::option::Option<String>,
     ) -> ListReadersServerResponse;
-    ///
+    /// Forgets who has read what.
     ///
     /// `HEAD /readers`
     async fn forget_readers(&self) -> ForgetReadersResponse;
-    ///
+    /// Takes every reader out.
     ///
     /// `DELETE /readers/all`
     async fn delete_all_readers(&self) -> DeleteAllReadersResponse;
@@ -64,11 +81,31 @@ pub trait ReadersApi: Send + Sync + 'static {
     ///
     /// `DELETE /readers/{id}`
     async fn delete_reader(&self, id: String) -> DeleteReaderResponse;
-    ///
+    /// Writes a reader.
     ///
     /// `PUT /readers/{id}`
     async fn put_reader(&self, id: String, body: Reader) -> PutReaderResponse;
+    /// Gives the card of a reader.
     ///
+    /// `GET /readers/{id}/card`
+    async fn get_card(&self, id: String) -> GetCardResponse;
+    /// Gives a new card for one that is lost.
+    ///
+    /// `POST /readers/{id}/card/loss`
+    async fn replace_card(
+        &self,
+        id: String,
+        body: Option<ReplaceCardRequest>,
+    ) -> ReplaceCardServerResponse;
+    /// Lets a card be good for longer. Somebody at the desk has to agree.
+    ///
+    /// `POST /readers/{id}/card/renewal`
+    async fn renew_card(
+        &self,
+        id: String,
+        body: Option<RenewCardRequest>,
+    ) -> RenewCardServerResponse;
+    /// The letter to a reader, to be printed.
     ///
     /// `GET /readers/{id}/letter`
     async fn read_letter(&self, id: String) -> ReadLetterResponse;

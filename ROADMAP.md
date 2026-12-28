@@ -57,6 +57,13 @@ How it goes is in [The releases](ARCHITECTURE.md#the-releases).
 - [x] _Decide:_ the value of a trait becomes the constant of a member, and errors are told apart by it ([What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses)).
 - [x] Hints for what is destructive and what reaches outside, flags that say from where an operation can be called, and lists in marks with their type.
 - [x] The code that reads a `oneOf` is left out where nothing reads it.
+- [x] The defaults of a body reach the logic when the whole body was left out.
+- [x] The host can answer an operation with something else than the document says, and a client of MCP takes it.
+- [x] Schemas that are the same under several names are one type.
+- [x] The code can be a private module of a program with strict lints and settings of its own for rustfmt.
+- [x] A refusal names all values of an enum, over HTTP and MCP, and has one error for a value of a wrong type. Over MCP it names the place of a value that its type cannot hold, and `5.0` is taken for an integer.
+- [x] The methods of the logic have the descriptions of the operations.
+- [x] The code does not compile with a `tools.json` that is not its own, and a document without a title or a version is refused.
 - [ ] _Decide:_ several documents in one program share the files that are the same for all of them, and where these live.
 
 ## 5. Go

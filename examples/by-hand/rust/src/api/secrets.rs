@@ -17,6 +17,16 @@ const fn hidden<T>(_: &T) -> Hidden {
     Hidden
 }
 
+impl fmt::Debug for service::Card {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Card")
+            .field("months", &self.months)
+            .field("number", &self.number)
+            .field("pin", &hidden(&self.pin))
+            .finish()
+    }
+}
+
 impl fmt::Debug for service::ChangeNotesRequestWay {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("***")

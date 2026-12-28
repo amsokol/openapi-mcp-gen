@@ -23,7 +23,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-use super::{Checked, Failed, Room, http_with, mcp_with, text};
+use super::{Checked, Failed, Room, call, call_with, http_with, mcp_with, text};
 
 /// How long an answer is waited for.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -427,6 +427,61 @@ async fn a_call_comes_to_its_end_when_the_caller_is_gone() -> Checked {
     timeout(PATIENCE, host.logic_is_done.notified()).await?;
     drop(stream);
     timeout(Duration::from_secs(5), host.all_is_done.notified()).await?;
+    Ok(())
+}
+
+/// A host that keeps some calls until somebody has agreed to them.
+#[derive(Clone)]
+struct Careful;
+
+impl Host for Careful {
+    fn shows(&self, _: &'static Operation, _: &Extensions) -> impl Future<Output = bool> + Send {
+        ready(true)
+    }
+
+    async fn call(
+        &self,
+        operation: &'static Operation,
+        request: Extensions,
+        proceed: Proceed<'_>,
+    ) -> Response {
+        if operation.marks.needs_approval == Some(true) {
+            let body = json!({ "requestId": "r-1", "approvalUrl": "https://example.com/r-1" });
+            return (StatusCode::ACCEPTED, Json(body)).into_response();
+        }
+        proceed.run(request).await
+    }
+
+    fn refuse(&self, _: &'static Operation, refusal: Refusal) -> Response {
+        refusal.into_response()
+    }
+}
+
+/// A client holds a result against the schema of the tool, so there must be none that the
+/// answer of the host does not fit.
+#[tokio::test]
+async fn the_host_can_answer_with_something_of_its_own() -> Checked {
+    let room = Room::default();
+    let result = call_with(&room, Careful, "renew_card", json!({ "id": "1" })).await?;
+    let expected = json!({ "requestId": "r-1", "approvalUrl": "https://example.com/r-1" });
+    assert_eq!(result.is_error, Some(false));
+    assert_eq!(result.structured_content.as_ref(), Some(&expected));
+    // The logic was not asked, and for others it answers as before.
+    assert_eq!(room.last(), "");
+    let result = call(&room, "renew_card", json!({ "id": "1" })).await?;
+    let expected = json!({ "months": 12, "number": "7", "pin": "Zed-0" });
+    assert_eq!(result.structured_content.as_ref(), Some(&expected));
+
+    let client = mcp_with(&room, Careful).await?;
+    let tools = client.list_all_tools().await?;
+    let has_schema = |name: &str| {
+        let tool = tools.iter().find(|tool| tool.name == name);
+        tool.map(|tool| tool.output_schema.is_some())
+    };
+    assert_eq!(has_schema("renew_card"), Some(false));
+    // One that says no, and one without the mark.
+    assert_eq!(has_schema("get_card"), Some(true));
+    assert_eq!(has_schema("replace_card"), Some(true));
     Ok(())
 }
 

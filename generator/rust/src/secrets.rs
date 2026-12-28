@@ -298,6 +298,8 @@ impl<'a> Secrets<'a> {
             self.shows(&place);
         }
         let mut lost: Vec<String> = self.marks.secrets().map(ToOwned::to_owned).collect();
+        // Of schemas that are the same only the first is left in the document.
+        lost.retain(|place| self.document.at(place).is_some());
         lost.retain(|place| {
             let is_unused = place.starts_with("/components/")
                 && !place.starts_with("/components/schemas/")

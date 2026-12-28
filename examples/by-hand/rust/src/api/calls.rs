@@ -16,6 +16,11 @@ pub(super) const VERSION: &str = "1.4";
 /// What the server says of itself.
 pub(super) const INSTRUCTIONS: &str = "Keeps the readers of a library and their notes.";
 
+/// By these numbers `tools.json` is known, with either end of its lines.
+pub(super) const SUMS: [u128; 2] = [
+    0xcf54_46d1_9ffb_7df3_031c_d3f7_e447_1860, 0x46a1_bc6a_1fc7_c669_ad4c_f294_6d12_a605,
+];
+
 /// The way to the logic. The functions beside it have the names of the operations.
 pub(super) struct Calls;
 
@@ -34,6 +39,9 @@ impl Calls {
             "listReaders" => self::list_readers(logic, arguments).await,
             "delete-reader" => self::delete_reader(logic, arguments).await,
             "putReader" => self::put_reader(logic, arguments).await,
+            "getCard" => self::get_card(logic, arguments).await,
+            "replaceCard" => self::replace_card(logic, arguments).await,
+            "renewCard" => self::renew_card(logic, arguments).await,
             _ => Ok(StatusCode::NOT_FOUND.into_response()),
         }
     }
@@ -82,4 +90,24 @@ async fn put_reader<T: Logic>(logic: &Defaults<T>, mut arguments: Arguments) -> 
     let id = arguments.take("id")?;
     let body = arguments.take("body")?;
     Ok(logic.put_reader(id, body).await.into_response())
+}
+
+async fn get_card<T: Logic>(logic: &Defaults<T>, mut arguments: Arguments) -> Answer {
+    let id = arguments.take("id")?;
+    Ok(logic.get_card(id).await.into_response())
+}
+
+async fn replace_card<T: Logic>(
+    logic: &Defaults<T>,
+    mut arguments: Arguments,
+) -> Answer {
+    let id = arguments.take("id")?;
+    let body = arguments.take("body")?;
+    Ok(logic.replace_card(id, body).await.into_response())
+}
+
+async fn renew_card<T: Logic>(logic: &Defaults<T>, mut arguments: Arguments) -> Answer {
+    let id = arguments.take("id")?;
+    let body = arguments.rest_if_any()?;
+    Ok(logic.renew_card(id, body).await.into_response())
 }

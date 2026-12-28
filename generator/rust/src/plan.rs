@@ -1,10 +1,13 @@
 //! What is to be written: all that the document and the settings say, before the code
 //! of the ready generator is known.
 
-use openapi_mcp_contract::{Document, Marks, Operation, Refusal, Report, Source, operations};
+use openapi_mcp_contract::{
+    Document, Marks, Operation, Problem, Refusal, Report, Source, below, operations,
+};
 use syn::Ident;
 
 use crate::Settings;
+use crate::same::{Joined, joined};
 
 const WHOLE: &str = "give a whole document in JSON, YAML is not taken yet.";
 const NEWER: &str = "write it in version 3.1, others are not taken yet.";
@@ -16,6 +19,8 @@ pub struct Plan {
     pub name: String,
     /// The document.
     pub document: Document,
+    /// The document that the code is written for.
+    pub(crate) joined: Joined,
     /// Its marks.
     pub marks: Marks,
     /// Its operations.
@@ -40,16 +45,63 @@ impl Plan {
                 return Err(problems.into());
             }
         };
-        let marks = Marks::read((document.name, &whole), (settings.name, &said.marks))?;
-        let operations = operations((document.name, &whole), &marks)?;
-        nameless(document.name, &operations)?;
+        let read = || {
+            let marks = Marks::read((document.name, &whole), (settings.name, &said.marks))?;
+            let operations = operations((document.name, &whole), &marks)?;
+            nameless(document.name, &operations)?;
+            Ok((marks, operations))
+        };
+        let mut problems = unsaid(document.name, &whole);
+        let (marks, operations) = match read() {
+            Ok(read) if problems.is_empty() => read,
+            read => {
+                let refusal: Option<Refusal> = read.err();
+                problems.extend(refusal.iter().flat_map(Refusal::problems).cloned());
+                return Err(problems.into());
+            }
+        };
         Ok(Self {
             name: document.name.to_owned(),
+            joined: joined(&whole),
             document: whole,
             marks,
             operations,
         })
     }
+}
+
+/// Tells of what a server has to say of itself and the document does not.
+fn unsaid(document: &str, whole: &Document) -> Vec<Problem> {
+    let mut report = Report::new(document);
+    let words = [
+        (
+            "title",
+            "is the name of the server for a client of MCP",
+            "it is the name of the server for a client of MCP",
+        ),
+        (
+            "version",
+            "a client of MCP gets as that of the server",
+            "a client of MCP gets it as that of the server",
+        ),
+    ];
+    for (key, what, other) in words {
+        let said = whole.at(&below("/info", key));
+        if said.is_some_and(|said| !said.is_string() && !said.is_null()) {
+            report.add(
+                "/info",
+                format!("The {key} of the document is no text, and {other}."),
+                format!("write `{key}` in quotation marks."),
+            );
+        } else if whole.text("/info", key).trim().is_empty() {
+            report.add(
+                "/info",
+                format!("The document has no {key}, which {what}."),
+                format!("write it under `{key}`."),
+            );
+        }
+    }
+    report.problems
 }
 
 /// The methods that each value has in the code. A call of an interface could mean them.

@@ -1,0 +1,4 @@
+project: rust
+kind: Added
+body: The action `"host-answers"` in `[marks]` hands a mark to the host as `"pass"` does and leaves the `outputSchema` out of the tool, so `Host::call` can answer with something of its own, such as 202 for a call that somebody has to approve first.
+time: 2026-12-28T08:31:20.60736417+01:00

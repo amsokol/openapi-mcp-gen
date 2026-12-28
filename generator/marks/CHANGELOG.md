@@ -24,6 +24,13 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 
 [Semantic Versioning](https://semver.org/), and before 1.0.0 the way Cargo reads it: a breaking change raises the minor version, `0.4.2` to `0.5.0`, everything else the patch.
 
+## Unreleased
+
+### Internal
+
+- The library that both programs stand on knows one more action for marks.
+- The library that both programs stand on tells of which part of a file a problem is.
+
 ## 0.2.0 - 2026-12-28
 
 ### Breaking

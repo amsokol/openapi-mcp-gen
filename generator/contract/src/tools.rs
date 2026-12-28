@@ -127,7 +127,8 @@ pub fn tool(
     }
     told.insert("annotations".to_owned(), hints(marks, report, operation));
     told.insert("inputSchema".to_owned(), input);
-    if let Some(output) = output {
+    // A client holds each result against the schema, and an answer of the host does not fit it.
+    if let Some(output) = output.filter(|_| !marks.host_answers(place)) {
         told.insert("outputSchema".to_owned(), output);
     }
     (report.problems.len() == before).then_some(Tool {

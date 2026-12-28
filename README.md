@@ -40,7 +40,7 @@ Yellow is generated, green is what you write.
 - **Where an operation can be called:** over both HTTP and MCP, only over one of them, or only from inside the program.
 - **One place around every call,** the same over HTTP and MCP: there your program decides who may call what, keeps a journal, opens a transaction, or runs the call again.
 - **Refusals in the form of your contract:** what is wrong with the arguments comes to your program as data, and it makes the answer. A panic becomes such an answer too.
-- **What openapi-to-rust lacks so far:** defaults that reach the logic, who has called, secrets that never show in `Debug`.
+- **What openapi-to-rust lacks so far:** defaults that reach the logic, who has called, secrets that never show in `Debug`, one type for schemas that are the same under several names.
 
 Between the document and the code nothing is written by hand. By hand you write the logic, and what your program does around every call.
 

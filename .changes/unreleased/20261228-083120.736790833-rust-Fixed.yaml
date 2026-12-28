@@ -1,0 +1,4 @@
+project: rust
+kind: Fixed
+body: The code compiles without a warning in a private module, with `unreachable_pub` on too, and `cargo fmt` leaves `mod.rs` as it is, whatever the settings.
+time: 2026-12-28T08:31:20.736790833+01:00

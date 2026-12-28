@@ -4,9 +4,12 @@
 //! Write the logic, a type with the interfaces of [`service`], and a [`Host`], which stands
 //! around every call. [`Service`] makes of them the routes and the tools.
 
-// A program need not use all of a contract.
-#![allow(dead_code, unused_imports)]
+// A program need not use all of a contract, nor show it to others.
+#![allow(dead_code)]
+#![allow(unreachable_pub)]
+#![allow(unused_imports)]
 
+// Each part keeps its form, whatever settings the program has for rustfmt.
 #[rustfmt::skip]
 mod call;
 #[rustfmt::skip]
@@ -27,26 +30,38 @@ mod secrets;
     clippy::pedantic,
     clippy::restriction,
     missing_docs,
+    rustdoc::all,
     reason = "openapi-to-rust wrote it"
 )]
 #[rustfmt::skip]
 pub mod service;
 #[rustfmt::skip]
 mod tools;
+#[rustfmt::skip]
+mod whole;
+#[rustfmt::skip]
+mod wrong;
 
+#[rustfmt::skip]
 pub use call::{Host, Proceed, Refusal, from_request};
+#[rustfmt::skip]
 pub use contract::{MARKED, Marks, OPERATIONS};
+#[rustfmt::skip]
 pub use defaults::{Defaults, Logic};
+#[rustfmt::skip]
 pub use operation::{Marked, Operation, Requirement};
+#[rustfmt::skip]
 pub use tools::Tools;
 
 /// The logic and the host, joined into what a program serves.
 #[derive(Clone, Debug)]
+#[rustfmt::skip]
 pub struct Service<T, H> {
     logic: Defaults<T>,
     host: H,
 }
 
+#[rustfmt::skip]
 impl<T: Logic, H: Host> Service<T, H> {
     /// Joins the two.
     pub const fn new(logic: T, host: H) -> Self {

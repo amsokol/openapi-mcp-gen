@@ -1,0 +1,4 @@
+project: rust
+kind: Breaking
+body: 'A body that may be left out, that has no required member and whose members have defaults, comes to the logic with its defaults when a caller leaves it out, over HTTP and MCP. Before, the logic got `None`, and the defaults were lost in silence. What to do: if `None` had a meaning of its own there, take the defaults out of the contract, or make a member required.'
+time: 2026-12-28T08:31:20.43587905+01:00

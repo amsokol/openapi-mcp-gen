@@ -1,5 +1,6 @@
 //! Runs openapi-to-rust, which writes the types, the interface and the routes.
 
+use std::fmt::Write as _;
 use std::io;
 use std::path::PathBuf;
 use std::process::Command;
@@ -9,9 +10,11 @@ use std::{env, fs, process};
 use openapi_mcp_contract::{Document, Kind, Problem, Refusal, below, is_mark, parts};
 use serde_json::{Map, Value};
 
-use crate::code::{Code, Files, Numbered, VALIDATION};
+use crate::code::{Code, Files, Form, Numbered, Shape, TYPES, VALIDATION};
 use crate::folder::collect;
+use crate::names::names;
 use crate::times::times;
+use crate::words::{alike, described};
 use crate::{Failure, Plan};
 
 const PROGRAM: &str = "openapi-to-rust";
@@ -46,17 +49,41 @@ impl Service {
             )
             .into());
         }
-        let document = prepared(&plan.document);
+        let document = prepared(&plan.joined.document);
         let numbered = Numbered::new(&document);
         let mut files = generate(plan, &numbered.document)?;
-        let code = Code::read(&files, &numbered).map_err(|what| unknown(&what))?;
+        let mut code = Code::read(&files, &numbered).map_err(|what| unknown(&what))?;
+        if !plan.joined.is_same() {
+            name(plan, &mut files, &mut code)?;
+        }
         // The check of a request holds the schemas as they are.
         let mut checked = generate(plan, &document)?;
         let check = checked.remove_entry(VALIDATION);
         files.extend(check);
-        let files = numbered.told(files).map_err(|what| unknown(&what))?;
+        let mut files = numbered.told(files).map_err(|what| unknown(&what))?;
+        described(&mut files, &plan.document, &plan.operations).map_err(|what| unknown(&what))?;
+        alike(&mut files).map_err(|what| unknown(&what))?;
         Ok(Self { files, code })
     }
+}
+
+/// Writes the names that types inside of a joined schema would have if it were not.
+fn name(plan: &Plan, files: &mut Files, code: &mut Code) -> Result<(), Failure> {
+    let apart = Numbered::new(&prepared(&plan.document));
+    let written = generate(plan, &apart.document)?;
+    let written = Code::read(&written, &apart).map_err(|what| unknown(&what))?;
+    let types = files.entry(TYPES.to_owned()).or_default();
+    for (name, first) in names(&plan.joined, &written, code) {
+        let kind = syn::parse_str(&first).map_err(|error| error.to_string())?;
+        let _ = writeln!(types, "pub type {name} = {first};");
+        let shape = Shape {
+            file: TYPES,
+            place: None,
+            form: Form::Alias(Box::new(kind)),
+        };
+        code.types.insert(name, shape);
+    }
+    Ok(())
 }
 
 /// The marks that only name things in the code.
@@ -66,10 +93,13 @@ const NAMES: [&str; 2] = ["x-enum-descriptions", "x-enum-varnames"];
 /// such as that of `pattern` to `x-pattern`, and here only the settings do that: so it gets
 /// none. It takes a parameter whose schema is a reference to a number or a boolean for a
 /// text, and then refuses every value of it: so what the reference leads to is written in
-/// its place.
+/// its place. The summary of an operation is written later, with its description.
 fn prepared(document: &Document) -> Document {
     let mut prepared = document.clone();
-    for (place, _) in parts(document) {
+    for (place, kind) in parts(document) {
+        if kind == Kind::Operation {
+            prepared.remove(&place, "summary");
+        }
         let mut keys = document.keys(&place);
         keys.retain(|key| is_mark(key) && !NAMES.contains(&key.as_str()));
         for key in &keys {
