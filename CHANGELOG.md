@@ -43,3 +43,4 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 - The README says how mise installs `smithy-openapi-marks`, and `mise run release` tells a command for the tag that works for those who sign their tags.
 - Stage 3 of the roadmap is done: both programs have their first release, and mise installs them.
 - The roadmap has a stage for what the use of `openapi-mcp-rust` shows; Go comes after it.
+- The build of a release tries smithy-openapi-marks with the constant that its contract for the tests needs.

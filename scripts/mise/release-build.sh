@@ -63,6 +63,7 @@ case "$program" in
     carried=generator/marks/tests/carried
     "$built" --model $carried/model.json --openapi $carried/openapi.json \
       --service "$(sed -nE 's/^ *"service": "([^"]+)".*/\1/p' $carried/smithy-build.json)" \
+      --constant 'example.library#code=code' \
       --output target/carried.json
     ;;
   *) stop "nothing tries $program" ;;
