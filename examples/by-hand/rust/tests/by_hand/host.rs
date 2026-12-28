@@ -189,7 +189,9 @@ async fn a_refusal_has_the_form_that_the_host_gives_it() -> Checked {
     assert_eq!(answer, wrong("/limit"));
 
     // What openapi-to-rust refuses before it looks at a limit, each in a way of its own.
-    let long = format!("[{}]", " ".repeat(3_000_000));
+    // One byte more than is taken: so the service has read all of it when it answers. Of a longer
+    // one a part would be left, and Windows then breaks the connection before the answer is read.
+    let long = format!("[{}]", " ".repeat(2 * 1024 * 1024 - 1));
     let text = Asked {
         kind: "text/plain",
         ..asked(Method::POST, "/notes", "[]")
