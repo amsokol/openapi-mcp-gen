@@ -1,0 +1,6 @@
+document = "openapi.json"
+output = "src/api"
+
+[marks]
+x-inner = { true = "inside" }
+x-over-http = { true = "http" }

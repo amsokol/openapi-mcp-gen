@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use openapi_mcp_contract::{Source, read, tell};
-use smithy_openapi_marks::complete;
+use smithy_openapi_marks::{Constant, complete};
 
 /// Completes the document that the plugin openapi of Smithy writes: carries into it the
 /// marks, the descriptions and the defaults that the plugin leaves out.
@@ -26,6 +26,11 @@ struct Arguments {
     /// The ID of the service, such as `example.library#Library`.
     #[arg(long, value_name = "ID")]
     service: String,
+    /// A trait on a structure whose value is the only one of a member of that structure, such as
+    /// `example.library#errorCode=code`. The document gets it as `const`, and errors with one
+    /// status can be told apart by it. May be given several times.
+    #[arg(long, value_name = "TRAIT=MEMBER")]
+    constant: Vec<Constant>,
     /// The file for the whole document.
     #[arg(long, value_name = "FILE")]
     output: PathBuf,
@@ -61,6 +66,7 @@ fn run(arguments: &Arguments) -> Result<ExitCode, String> {
             text: &openapi,
         },
         &arguments.service,
+        &arguments.constant,
     );
     match whole {
         Ok(text) => fs::write(&arguments.output, text)

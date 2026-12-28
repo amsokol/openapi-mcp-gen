@@ -4,9 +4,12 @@ use std::error::Error;
 use std::future::ready;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use axum::http::{Extensions, StatusCode};
+use axum::{
+    http::{Extensions, StatusCode},
+    response::{IntoResponse as _, Response},
+};
 use example_by_hand::api::{
-    Denied, Guard, MARKED, OPERATIONS, Operation, Requirement, Service,
+    Host, MARKED, OPERATIONS, Operation, Proceed, Refusal, Requirement, Service, from_request,
     service::{
         AddNotesRequest, AddNotesResponse, ChangeNotesRequest, ChangeNotesServerResponse,
         CountNotesBy, CountNotesResponse, CountNotesServerResponse,
@@ -25,6 +28,8 @@ use rmcp::{
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
+mod host;
+
 type Failed = Box<dyn Error + Send + Sync>;
 type Checked = Result<(), Failed>;
 
@@ -34,10 +39,19 @@ struct Room(Arc<Mutex<Vec<String>>>);
 
 impl Room {
     fn note(&self, what: String) {
+        if let Some(work) = from_request::<host::Work>() {
+            work.write(&what);
+        }
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(what);
+    }
+
+    /// How many calls came with the word.
+    fn count(&self, word: &str) -> usize {
+        let seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        seen.iter().filter(|line| line.contains(word)).count()
     }
 
     /// The last call that came.
@@ -84,6 +98,7 @@ impl ReadersApi for Room {
 
     async fn delete_reader(&self, id: String) -> DeleteReaderResponse {
         self.note(format!("{id} is out"));
+        assert_ne!(id, "panic", "a word that nobody may see");
         if id == "1" {
             return DeleteReaderResponse::NoContent;
         }
@@ -154,18 +169,31 @@ impl NotesApi for Room {
 #[derive(Clone)]
 struct Everyone;
 
-impl Guard for Everyone {
-    fn allow(
+impl Host for Everyone {
+    fn shows(&self, _: &'static Operation, _: &Extensions) -> impl Future<Output = bool> + Send {
+        ready(true)
+    }
+
+    async fn call(
         &self,
         _: &'static Operation,
-        _: &Extensions,
-    ) -> impl Future<Output = Result<(), Denied>> + Send {
-        ready(Ok(()))
+        request: Extensions,
+        proceed: Proceed<'_>,
+    ) -> Response {
+        proceed.run(request).await
+    }
+
+    fn refuse(&self, _: &'static Operation, refusal: Refusal) -> Response {
+        refusal.into_response()
     }
 }
 
 async fn http(room: &Room) -> Result<String, Failed> {
-    let routes = Service::new(room.clone(), Everyone).routes();
+    http_with(room, Everyone).await
+}
+
+async fn http_with(room: &Room, host: impl Host) -> Result<String, Failed> {
+    let routes = Service::new(room.clone(), host).routes();
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let address = format!("http://{}", listener.local_addr()?);
     tokio::spawn(async move { axum::serve(listener, routes).await });
@@ -174,8 +202,12 @@ async fn http(room: &Room) -> Result<String, Failed> {
 
 /// A client that talks to the tools over a pipe, without HTTP.
 async fn mcp(room: &Room) -> Result<RunningService<RoleClient, ()>, Failed> {
+    mcp_with(room, Everyone).await
+}
+
+async fn mcp_with(room: &Room, host: impl Host) -> Result<RunningService<RoleClient, ()>, Failed> {
     let (ours, theirs) = tokio::io::duplex(4096);
-    let tools = Service::new(room.clone(), Everyone).tools();
+    let tools = Service::new(room.clone(), host).tools();
     tokio::spawn(async move {
         let server = tools.serve(theirs).await?;
         server.waiting().await?;
@@ -495,6 +527,7 @@ fn the_program_gets_the_marks_and_who_may_call() -> Checked {
     assert_eq!(put.security, [both, &[need("key", &[])]]);
     assert_eq!(put.marks.weight, Some(5));
     assert_eq!(put.marks.audit, Some(r#"{"keep":"30 days"}"#));
+    assert_eq!(put.marks.topics, Some(&["people", "keys"][..]));
     assert!(operation("addNotes").is_some_and(|add| add.security.is_empty()));
     assert!(operation("delete-reader").is_some_and(|delete| delete.marks.hidden == Some(true)));
 
@@ -529,12 +562,16 @@ async fn a_client_reads_what_the_document_says() -> Checked {
     assert_eq!(list.description.as_deref(), Some(words));
     let hints = |name: &str| {
         let hints = tool(name)?.annotations.clone().ok_or("no hints")?;
-        Ok::<_, &str>((hints.read_only_hint, hints.idempotent_hint))
+        let writes = (hints.read_only_hint, hints.idempotent_hint);
+        Ok::<_, &str>((writes, hints.destructive_hint, hints.open_world_hint))
     };
-    assert_eq!(hints("list_readers")?, (Some(true), None));
-    assert_eq!(hints("add_notes")?, (Some(false), Some(false)));
-    assert_eq!(hints("change_notes")?, (Some(false), Some(true)));
-    assert_eq!(hints("delete_reader")?, (Some(false), Some(true)));
+    let (yes, no) = (Some(true), Some(false));
+    assert_eq!(hints("list_readers")?, ((yes, None), None, no));
+    assert_eq!(hints("add_notes")?, ((no, no), no, no));
+    assert_eq!(hints("change_notes")?, ((no, yes), no, yes));
+    assert_eq!(hints("put_reader")?, ((no, yes), yes, no));
+    // Nobody marked it, and the method says it.
+    assert_eq!(hints("delete_reader")?, ((no, yes), yes, no));
     let words = "Take a reader out\n\nDeprecated.";
     assert_eq!(tool("delete_reader")?.description.as_deref(), Some(words));
     Ok(())

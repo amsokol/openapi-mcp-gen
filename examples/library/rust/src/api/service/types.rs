@@ -8,6 +8,65 @@
 #![allow(clippy::let_unit_value)]
 #![allow(unreachable_patterns)]
 use serde::{Deserialize, Serialize};
+/// The caller has to show who they are. The header `WWW-Authenticate` says how; Smithy lets no
+/// contract name it.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct UnauthorizedResponseContent {
+    pub code: UnauthorizedResponseContentCode,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum UnauthorizedResponseContentCode {
+    #[default]
+    #[serde(rename = "UNAUTHORIZED")]
+    Unauthorized,
+}
+impl UnauthorizedResponseContentCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Unauthorized => "UNAUTHORIZED",
+        }
+    }
+}
+impl ::std::fmt::Display for UnauthorizedResponseContentCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for UnauthorizedResponseContentCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+/// The caller asks too often and may try again later.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TooManyRequestsResponseContent {
+    pub code: TooManyRequestsResponseContentCode,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum TooManyRequestsResponseContentCode {
+    #[default]
+    #[serde(rename = "TOO_MANY_REQUESTS")]
+    TooManyRequests,
+}
+impl TooManyRequestsResponseContentCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::TooManyRequests => "TOO_MANY_REQUESTS",
+        }
+    }
+}
+impl ::std::fmt::Display for TooManyRequestsResponseContentCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for TooManyRequestsResponseContentCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SuggestBooksResponseContent {
     pub books: Vec<Book>,
@@ -308,9 +367,136 @@ impl<'de> Deserialize<'de> for Subject {
             ))
     }
 }
+/// There is no such loan.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct LoanNotFoundResponseContent {
+    pub code: LoanNotFoundResponseContentCode,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum LoanNotFoundResponseContentCode {
+    #[default]
+    #[serde(rename = "LOAN_NOT_FOUND")]
+    LoanNotFound,
+}
+impl LoanNotFoundResponseContentCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::LoanNotFound => "LOAN_NOT_FOUND",
+        }
+    }
+}
+impl ::std::fmt::Display for LoanNotFoundResponseContentCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for LoanNotFoundResponseContentCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ListBooksResponseContent {
     pub books: Vec<Book>,
+}
+/// The request breaks the contract, and the library has not looked at it.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct InvalidRequestResponseContent {
+    pub code: InvalidRequestResponseContentCode,
+    pub message: String,
+    /// What is wrong with it, when it is known.
+    pub problems: Vec<Problem>,
+}
+/// What is wrong with a value of a request.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Problem {
+    pub message: String,
+    /// Where it stands, a JSON pointer.
+    pub place: String,
+    /// Which rule it breaks, such as `maximum`.
+    pub rule: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum InvalidRequestResponseContentCode {
+    #[default]
+    #[serde(rename = "INVALID_REQUEST")]
+    InvalidRequest,
+}
+impl InvalidRequestResponseContentCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::InvalidRequest => "INVALID_REQUEST",
+        }
+    }
+}
+impl ::std::fmt::Display for InvalidRequestResponseContentCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for InvalidRequestResponseContentCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+/// Something is broken in the library.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct InternalErrorResponseContent {
+    pub code: InternalErrorResponseContentCode,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum InternalErrorResponseContentCode {
+    #[default]
+    #[serde(rename = "INTERNAL_ERROR")]
+    InternalError,
+}
+impl InternalErrorResponseContentCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::InternalError => "INTERNAL_ERROR",
+        }
+    }
+}
+impl ::std::fmt::Display for InternalErrorResponseContentCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for InternalErrorResponseContentCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+/// The caller may not do this.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ForbiddenResponseContent {
+    pub code: ForbiddenResponseContentCode,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum ForbiddenResponseContentCode {
+    #[default]
+    #[serde(rename = "FORBIDDEN")]
+    Forbidden,
+}
+impl ForbiddenResponseContentCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Forbidden => "FORBIDDEN",
+        }
+    }
+}
+impl ::std::fmt::Display for ForbiddenResponseContentCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for ForbiddenResponseContentCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
 }
 #[derive(Clone, Deserialize, Serialize)]
 pub struct BorrowBookRequestContent {
@@ -408,202 +594,124 @@ impl Serialize for BorrowBook404ErrorResponseContent {
         }
     }
 }
-impl<'de> Deserialize<'de> for BorrowBook404ErrorResponseContent {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        fn exact_json_integer(number: &serde_json::Number) -> Option<i128> {
-            number.as_i64().map(i128::from).or_else(|| number.as_u64().map(i128::from))
-        }
-        fn json_numbers_have_same_value(
-            encoded: &serde_json::Number,
-            input: &serde_json::Number,
-        ) -> bool {
-            match (exact_json_integer(encoded), exact_json_integer(input)) {
-                (Some(encoded), Some(input)) => encoded == input,
-                (Some(encoded), None) => {
-                    input
-                        .as_f64()
-                        .is_some_and(|input| {
-                            input.is_finite() && input.fract() == 0.0
-                                && input as i128 == encoded
-                        })
-                }
-                (None, Some(input)) => {
-                    encoded
-                        .as_f64()
-                        .is_some_and(|encoded| {
-                            encoded.is_finite() && encoded.fract() == 0.0
-                                && encoded as i128 == input
-                        })
-                }
-                (None, None) => encoded.as_f64() == input.as_f64(),
-            }
-        }
-        /// `nulls_may_be_absent` also accepts an input `null` that the
-        /// branch omits, as a skipped `None` does. Extra encoded
-        /// keys are allowed only by the pre-existing anyOf match.
-        fn preserves_complete_json_input(
-            encoded: &serde_json::Value,
-            input: &serde_json::Value,
-            nulls_may_be_absent: bool,
-            encoded_keys_may_be_extra: bool,
-        ) -> bool {
-            match (encoded, input) {
-                (
-                    serde_json::Value::Object(encoded),
-                    serde_json::Value::Object(input),
-                ) => {
-                    (encoded_keys_may_be_extra
-                        || encoded.keys().all(|key| input.contains_key(key)))
-                        && input
-                            .iter()
-                            .all(|(key, value)| match encoded.get(key) {
-                                Some(encoded_value) => {
-                                    preserves_complete_json_input(
-                                        encoded_value,
-                                        value,
-                                        nulls_may_be_absent,
-                                        encoded_keys_may_be_extra,
-                                    )
-                                }
-                                None => nulls_may_be_absent && value.is_null(),
-                            })
-                }
-                (serde_json::Value::Array(encoded), serde_json::Value::Array(input)) => {
-                    encoded.len() == input.len()
-                        && encoded
-                            .iter()
-                            .zip(input)
-                            .all(|(encoded, input)| {
-                                preserves_complete_json_input(
-                                    encoded,
-                                    input,
-                                    nulls_may_be_absent,
-                                    encoded_keys_may_be_extra,
-                                )
-                            })
-                }
-                (
-                    serde_json::Value::Number(encoded),
-                    serde_json::Value::Number(input),
-                ) => json_numbers_have_same_value(encoded, input),
-                _ => encoded == input,
-            }
-        }
-        let input = <serde_json::Value as Deserialize>::deserialize(deserializer)?;
-        let mut matched = None;
-        let mut equivalent = None;
-        let mut equivalent_matches = 0usize;
-        #[allow(clippy::collapsible_if)]
-        if true {
-            if let Ok(candidate) = serde_json::from_value::<
-                BookNotFound,
-            >(input.clone()) {
-                match serde_json::to_value(&candidate) {
-                    Ok(encoded) if encoded == input => {
-                        if matched.is_some() {
-                            return Err(
-                                serde::de::Error::custom(
-                                    concat!(
-                                        "ambiguous oneOf value for ",
-                                        stringify!(BorrowBook404ErrorResponseContent),
-                                        ": more than one branch preserved the complete input",
-                                    ),
-                                ),
-                            );
-                        }
-                        matched = Some(Self::BookNotFound(candidate));
-                    }
-                    Ok(
-                        encoded,
-                    ) if preserves_complete_json_input(
-                        &encoded,
-                        &input,
-                        true,
-                        false,
-                    ) => {
-                        equivalent_matches += 1;
-                        equivalent.get_or_insert(Self::BookNotFound(candidate));
-                    }
-                    _ => {}
-                }
-            }
-        }
-        #[allow(clippy::collapsible_if)]
-        if true {
-            if let Ok(candidate) = serde_json::from_value::<
-                CardNotFound,
-            >(input.clone()) {
-                match serde_json::to_value(&candidate) {
-                    Ok(encoded) if encoded == input => {
-                        if matched.is_some() {
-                            return Err(
-                                serde::de::Error::custom(
-                                    concat!(
-                                        "ambiguous oneOf value for ",
-                                        stringify!(BorrowBook404ErrorResponseContent),
-                                        ": more than one branch preserved the complete input",
-                                    ),
-                                ),
-                            );
-                        }
-                        matched = Some(Self::CardNotFound(candidate));
-                    }
-                    Ok(
-                        encoded,
-                    ) if preserves_complete_json_input(
-                        &encoded,
-                        &input,
-                        true,
-                        false,
-                    ) => {
-                        equivalent_matches += 1;
-                        equivalent.get_or_insert(Self::CardNotFound(candidate));
-                    }
-                    _ => {}
-                }
-            }
-        }
-        if let Some(matched) = matched {
-            return Ok(matched);
-        }
-        if equivalent_matches > 1 {
-            return Err(
-                serde::de::Error::custom(
-                    concat!(
-                        "ambiguous oneOf value for ",
-                        stringify!(BorrowBook404ErrorResponseContent),
-                        ": more than one branch preserved an equivalent input",
-                    ),
-                ),
-            );
-        }
-        equivalent
-            .ok_or_else(|| serde::de::Error::custom(
-                concat!(
-                    "no oneOf branch for ",
-                    stringify!(BorrowBook404ErrorResponseContent),
-                    " preserved the complete input",
-                ),
-            ))
-    }
-}
 /// There is no such card, or its secret number is another.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CardNotFound {
-    /// Where the library gives out cards.
-    pub desk: String,
+    pub code: CardNotFoundCode,
     pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum CardNotFoundCode {
+    #[default]
+    #[serde(rename = "CARD_NOT_FOUND")]
+    CardNotFound,
+}
+impl CardNotFoundCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::CardNotFound => "CARD_NOT_FOUND",
+        }
+    }
+}
+impl ::std::fmt::Display for CardNotFoundCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for CardNotFoundCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+/// The library has no such book.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct BookNotFoundResponseContent {
+    pub code: BookNotFoundResponseContentCode,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum BookNotFoundResponseContentCode {
+    #[default]
+    #[serde(rename = "BOOK_NOT_FOUND")]
+    BookNotFound,
+}
+impl BookNotFoundResponseContentCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::BookNotFound => "BOOK_NOT_FOUND",
+        }
+    }
+}
+impl ::std::fmt::Display for BookNotFoundResponseContentCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for BookNotFoundResponseContentCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
 }
 /// The library has no such book.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BookNotFound {
-    /// The number of a book, 13 digits.
-    ///Constraint: pattern=`^97[89][0-9]{10}$`
-    pub isbn: String,
+    pub code: BookNotFoundCode,
     pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum BookNotFoundCode {
+    #[default]
+    #[serde(rename = "BOOK_NOT_FOUND")]
+    BookNotFound,
+}
+impl BookNotFoundCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::BookNotFound => "BOOK_NOT_FOUND",
+        }
+    }
+}
+impl ::std::fmt::Display for BookNotFoundCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for BookNotFoundCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+/// Someone else has the book.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct BookLentResponseContent {
+    pub code: BookLentResponseContentCode,
+    /// The day by which the book has to be back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub due: Option<jiff::Timestamp>,
+    pub message: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum BookLentResponseContentCode {
+    #[default]
+    #[serde(rename = "BOOK_LENT")]
+    BookLent,
+}
+impl BookLentResponseContentCode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::BookLent => "BOOK_LENT",
+        }
+    }
+}
+impl ::std::fmt::Display for BookLentResponseContentCode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for BookLentResponseContentCode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
 }
 /// A book of the library.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -658,33 +766,12 @@ impl AsRef<str> for Genre {
         self.as_str()
     }
 }
-/// Someone else has the book.
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct BookLentResponseContent {
-    /// The day by which the book has to be back.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub due: Option<jiff::Timestamp>,
-    pub message: String,
-}
-/// The library has no such book.
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct BookNotFoundResponseContent {
-    /// The number of a book, 13 digits.
-    ///Constraint: pattern=`^97[89][0-9]{10}$`
-    pub isbn: String,
-    pub message: String,
-}
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BorrowBookResponseContent {
     /// The day by which the book has to be back.
     pub due: jiff::Timestamp,
     ///Constraint: pattern=`^[a-z0-9]{12}$`
     pub loan: String,
-}
-/// There is no such loan.
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct LoanNotFoundResponseContent {
-    pub message: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
 pub enum Order {
@@ -738,9 +825,4 @@ pub struct SubjectVariant {
 pub struct SubjectVariant2 {
     ///Constraint: minLength=1, maxLength=200
     pub author: String,
-}
-/// The caller asks too often and may try again later.
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct TooManyRequestsResponseContent {
-    pub message: String,
 }

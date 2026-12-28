@@ -1,0 +1,4 @@
+project: rust
+kind: Added
+body: 'A mark that is a flag or a number can say from where an operation can be called: `x-only-mcp = { true = "mcp" }`.'
+time: 2026-12-28T04:43:33.083625297+01:00

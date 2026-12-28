@@ -38,10 +38,11 @@ Yellow is generated, green is what you write.
 
 - **The tools:** name, description, JSON Schemas, hints, the errors, and the call to the interface.
 - **Where an operation can be called:** over both HTTP and MCP, only over one of them, or only from inside the program.
-- **A question to your program before each call,** whether it may go on. It is the same over HTTP and MCP, and it comes before the arguments are checked.
+- **One place around every call,** the same over HTTP and MCP: there your program decides who may call what, keeps a journal, opens a transaction, or runs the call again.
+- **Refusals in the form of your contract:** what is wrong with the arguments comes to your program as data, and it makes the answer. A panic becomes such an answer too.
 - **What openapi-to-rust lacks so far:** defaults that reach the logic, who has called, secrets that never show in `Debug`.
 
-Between the document and the code nothing is written by hand. By hand you write the logic, and the check of who may come in.
+Between the document and the code nothing is written by hand. By hand you write the logic, and what your program does around every call.
 
 ## Use it
 
@@ -78,29 +79,34 @@ You need Rust and an [OpenAPI 3.1 document in JSON](ARCHITECTURE.md#what-is-not-
 
 3. Run `openapi-mcp-rust generate`, add the crates that `src/api/REQUIRED_DEPS.toml` lists to your `Cargo.toml`, and commit all of it. In your CI `openapi-mcp-rust check` fails when the code is out of date.
 
-4. Write the logic and the guard:
+4. Write the logic and the host:
 
    ```rust
    impl ServerApi for Library {
        async fn get_book(&self, isbn: String) -> GetBookResponse { … }
    }
 
-   impl Guard for Rights {
-       async fn allow(&self, operation: &'static Operation, request: &Extensions) -> Result<(), Denied> { … }
+   impl Host for Desk {
+       // Which tools a caller finds in the list.
+       async fn shows(&self, operation: &'static Operation, request: &Extensions) -> bool { … }
+       // Around every call: `proceed.run(request)` checks the arguments and calls the logic.
+       async fn call(&self, operation: &'static Operation, request: Extensions, proceed: Proceed<'_>) -> Response { … }
+       // The answer to wrong arguments and to a panic. `refusal.into_response()` is a plain one.
+       fn refuse(&self, operation: &'static Operation, refusal: Refusal) -> Response { … }
    }
    ```
 
 5. Serve one or both:
 
    ```rust
-   let service = Service::new(library, Rights);
+   let service = Service::new(library, desk);
    service.routes() // an axum::Router with the addresses of the document
    service.tools()  // a handler for a server of rmcp, over HTTP or stdio
    ```
 
    For MCP alone take only `tools()`: without `routes()` no address is open.
 
-The [library that lends books](examples/library/rust) is a whole program: [the logic](examples/library/rust/src/library.rs), [the guard](examples/library/rust/src/rights.rs), and [both ways in at one address](examples/library/rust/src/lib.rs).
+The [library that lends books](examples/library/rust) is a whole program: [the logic](examples/library/rust/src/library.rs), [the host](examples/library/rust/src/desk.rs), and [both ways in at one address](examples/library/rust/src/lib.rs).
 
 **Mind the log:** at the level `trace` the crate `rmcp` prints whole requests, and with them the secrets that callers send.
 
@@ -137,6 +143,8 @@ This part is an extra. You do not need it when you write OpenAPI yourself.
      --service 'example.library#Library' \
      --output openapi.json
    ```
+
+   When a trait of yours says the code of an error, such as `@errorCode("BOOK_LENT")`, add `--constant 'example.library#errorCode=code'`: the member `code` gets this one value in the document. By it two errors with one status can be told apart.
 
 To see it work here, install [mise](https://mise.jdx.dev/getting-started.html), activate it in your shell, and run:
 

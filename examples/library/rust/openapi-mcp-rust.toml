@@ -6,6 +6,7 @@ output = "src/api"
 [marks]
 x-allowed-to = "pass"
 x-enum-values = "values"
+x-error-code = "ignore" # the document has it as `const`
 x-idempotent = "idempotent"
 x-only = { mcp = "mcp", inside = "inside" }
 x-readonly = "read-only"

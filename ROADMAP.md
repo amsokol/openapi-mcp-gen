@@ -23,7 +23,7 @@ An extra beside the generator itself. It comes first because the example is writ
 
 - [x] _Decide:_ how a tool is named after its operation ([How a tool is made](ARCHITECTURE.md#how-a-tool-is-made)).
 - [x] _Decide:_ the crates of the example of a host outside the list of licences ([The crates of a host](ARCHITECTURE.md#the-crates-of-a-host)).
-- [x] _Decide:_ two errors of one operation with the same status and the same members are refused by `smithy-openapi-marks` ([What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses)).
+- [x] _Decide:_ two errors of one operation with one status that cannot be told apart are refused by `smithy-openapi-marks` ([What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses)).
 - [x] _Decide:_ the traits of authentication pass `smithy-openapi-marks`, and the check itself is the host's ([What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses)).
 - [x] `openapi-mcp-rust generate` writes beside the code of openapi-to-rust, and `openapi-mcp-rust check` compares.
 - [x] It reads only the document and its settings, and knows nothing of Smithy. A test runs it on a document that was written by hand.
@@ -47,9 +47,19 @@ How it goes is in [The releases](ARCHITECTURE.md#the-releases).
 - [x] The workflow, the five files with checksums and attestations, and the rehearsal.
 - [x] `openapi-mcp-rust` 0.1.0, and mise installs it in another repository.
 - [x] `smithy-openapi-marks` 0.1.0, the same way.
-- [x] _Decide:_ mise takes the programs from the releases on GitHub, by tag. crates.io comes [later](#6-cratesio).
+- [x] _Decide:_ mise takes the programs from the releases on GitHub, by tag. crates.io comes [later](#7-cratesio).
 
-## 4. Go
+## 4. What the use of it shows
+
+**Done when** a real program uses `openapi-mcp-rust` and nothing in it has to be worked around.
+
+- [x] _Decide:_ one trait, `Host`, stands around every call and makes the refusals ([The way of a call](ARCHITECTURE.md#the-way-of-a-call)).
+- [x] _Decide:_ the value of a trait becomes the constant of a member, and errors are told apart by it ([What the plugin loses](ARCHITECTURE.md#what-the-plugin-loses)).
+- [x] Hints for what is destructive and what reaches outside, flags that say from where an operation can be called, and lists in marks with their type.
+- [x] The code that reads a `oneOf` is left out where nothing reads it.
+- [ ] _Decide:_ several documents in one program share the files that are the same for all of them, and where these live.
+
+## 5. Go
 
 **Done when** the example in Go gives the same answers as the one in Rust to the same calls.
 
@@ -58,13 +68,13 @@ It begins once `openapi-mcp-rust` has been used for a real program, so that what
 - [ ] `openapi-mcp-go` over the code of ogen, with the same calls and the same expected answers.
 - [ ] The tools of Go in mise and in the gate.
 
-## 5. More of OpenAPI
+## 6. More of OpenAPI
 
 **Done when** the example of the library, written in OpenAPI 3.0 and in YAML, gives the same tools.
 
 - [ ] Documents in OpenAPI 3.0, and documents in YAML.
 
-## 6. crates.io
+## 7. crates.io
 
 **Done when** `cargo install` brings each program from crates.io, and a tag publishes there too.
 

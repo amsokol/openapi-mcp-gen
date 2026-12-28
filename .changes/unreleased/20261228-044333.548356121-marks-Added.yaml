@@ -1,0 +1,4 @@
+project: marks
+kind: Added
+body: Errors with one status are taken too when a member that both require is of two enums without a common value.
+time: 2026-12-28T04:43:33.548356121+01:00

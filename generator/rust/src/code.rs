@@ -611,3 +611,53 @@ pub fn within(kind: &Type) -> Option<&Type> {
             _ => None,
         })
 }
+
+/// Takes a trait out of those that are derived for a type.
+///
+/// # Errors
+///
+/// When the type is not written as this program knows it.
+pub fn underive(files: &mut Files, path: &str, name: &Ident, what: &str) -> Result<(), Unknown> {
+    const LIST: &str = "#[derive(";
+    let unknown = || format!("`{what}` cannot be taken from `{name}` in {path}");
+    let text = files.get_mut(path).ok_or_else(unknown)?;
+    let item = ["struct", "enum"].iter().find_map(|kind| {
+        let start = format!("\npub {kind} {name} {{");
+        text.find(&start)
+    });
+    let before = item.and_then(|item| text.get(..item)).ok_or_else(unknown)?;
+    let start = before.rfind(LIST).ok_or_else(unknown)? + LIST.len();
+    let list = before.get(start..).and_then(|list| list.split(')').next());
+    let list = list.ok_or_else(unknown)?;
+    let end = start + list.len();
+    let mut names: Vec<&str> = list.split(',').map(str::trim).collect();
+    names.retain(|name| !name.is_empty() && *name != what);
+    let names = names.join(", ");
+    text.replace_range(start..end, &names);
+
+    let file = syn::parse_file(text).map_err(|_| unknown())?;
+    let mut items = file.items.iter().filter_map(|item| match item {
+        Item::Struct(item) if item.ident == *name => Some(&item.attrs),
+        Item::Enum(item) if item.ident == *name => Some(&item.attrs),
+        _ => None,
+    });
+    let is_out = items
+        .next()
+        .is_some_and(|attributes| !derives(attributes, what));
+    is_out.then_some(()).ok_or_else(unknown)
+}
+
+/// Whether the trait is derived.
+fn derives(attributes: &[Attribute], what: &str) -> bool {
+    let derives = attributes
+        .iter()
+        .filter(|attribute| attribute.path().is_ident("derive"));
+    let mut names = derives.flat_map(|attribute| {
+        let all = attribute.parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated);
+        all.into_iter().flatten()
+    });
+    names.any(|name| {
+        let last = name.segments.last();
+        last.is_some_and(|name| name.ident == what)
+    })
+}

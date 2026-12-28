@@ -152,7 +152,10 @@
             "type": "structure",
             "members": {
                 "message": {
-                    "target": "smithy.api#String"
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
                 }
             },
             "traits": {

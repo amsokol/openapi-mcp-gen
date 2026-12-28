@@ -14,6 +14,16 @@ const SETTINGS: &str = r#"{
 
 /// The only operation of a document with these schemas.
 fn operation(method: &str, operation: &Value, schemas: &Value) -> Result<Operation, Refusal> {
+    operation_with(SETTINGS, method, operation, schemas)
+}
+
+/// The same with other settings.
+fn operation_with(
+    settings: &str,
+    method: &str,
+    operation: &Value,
+    schemas: &Value,
+) -> Result<Operation, Refusal> {
     let mut operation = operation.clone();
     operation["operationId"] = json!("doIt");
     let document = Document::from(json!({
@@ -23,7 +33,7 @@ fn operation(method: &str, operation: &Value, schemas: &Value) -> Result<Operati
         "security": [{ "card": [] }],
         "components": { "schemas": schemas },
     }));
-    let actions: Actions = serde_json::from_str(SETTINGS).unwrap_or_default();
+    let actions: Actions = serde_json::from_str(settings).unwrap_or_default();
     let marks = Marks::read(("openapi.json", &document), ("settings.toml", &actions))?;
     let operations = operations(("openapi.json", &document), &marks)?;
     let first = operations.into_iter().next();
@@ -300,6 +310,73 @@ fn the_answer_for_all_others_is_a_good_one_when_nothing_else_is() {
     ] {
         let found = operation("get", &json!({ "responses": answers }), &json!({})).unwrap();
         assert_eq!(told(&found, "outputSchema"), expected, "{answers}");
+    }
+}
+
+/// Without the settings that name such a mark nothing is said, and then a client takes every
+/// tool that changes something for one that destroys, and every tool for one that reaches out.
+#[test]
+fn what_a_mark_can_say_of_a_tool_is_said_of_each_when_the_settings_name_it() {
+    let settings = r#"{
+        "x-readonly": "read-only", "x-destroys": "destructive", "x-outside": "open-world"
+    }"#;
+    let changes = |destroys, repeated, outside| {
+        json!({
+            "readOnlyHint": false,
+            "destructiveHint": destroys,
+            "idempotentHint": repeated,
+            "openWorldHint": outside,
+        })
+    };
+    let reads = |outside| json!({ "readOnlyHint": true, "openWorldHint": outside });
+    for (method, marks, expected) in [
+        ("get", json!({}), reads(false)),
+        ("get", json!({ "x-outside": true }), reads(true)),
+        ("get", json!({ "x-destroys": false }), reads(false)),
+        ("delete", json!({ "x-readonly": true }), reads(false)),
+        ("post", json!({}), changes(false, false, false)),
+        (
+            "post",
+            json!({ "x-destroys": true }),
+            changes(true, false, false),
+        ),
+        (
+            "put",
+            json!({ "x-outside": true }),
+            changes(false, true, true),
+        ),
+        ("delete", json!({}), changes(true, true, false)),
+        (
+            "delete",
+            json!({ "x-destroys": false }),
+            changes(false, true, false),
+        ),
+    ] {
+        let mut whole = marks.clone();
+        whole["responses"] = json!({ "204": { "description": "Done." } });
+        let operation = operation_with(settings, method, &whole, &json!({})).unwrap();
+        assert_eq!(
+            told(&operation, "annotations"),
+            expected,
+            "{method} {marks}"
+        );
+    }
+}
+
+/// A mark without a value of its own, as `true`, says it by being there.
+#[test]
+fn a_mark_that_is_no_text_can_say_from_where_too() {
+    let settings = r#"{ "x-inner": { "true": "inside", "false": "everywhere", "2": "mcp" } }"#;
+    for (value, over_http, over_mcp) in [
+        (json!(true), false, false),
+        (json!(false), true, true),
+        (json!(2), false, true),
+        (json!("2"), false, true),
+    ] {
+        let whole = json!({ "x-inner": value, "responses": { "204": { "description": "Done." } } });
+        let operation = operation_with(settings, "post", &whole, &json!({})).unwrap();
+        assert_eq!(operation.called.over_http(), over_http, "{value}");
+        assert_eq!(operation.called.over_mcp(), over_mcp, "{value}");
     }
 }
 

@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 axum.workspace = true
+futures-util.workspace = true
 http-body-util.workspace = true
 jiff.workspace = true
 jsonschema.workspace = true
@@ -28,4 +29,4 @@ url.workspace = true
 [dev-dependencies]
 reqwest.workspace = true
 rmcp = { workspace = true, features = ["client"] }
-tokio = { workspace = true, features = ["macros", "net"] }
+tokio = { workspace = true, features = ["macros", "net", "time"] }

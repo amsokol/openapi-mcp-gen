@@ -19,6 +19,7 @@ mod settings;
 #[cfg(test)]
 mod tests;
 mod times;
+mod unread;
 mod write;
 
 pub use code::Files;

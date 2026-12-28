@@ -27,6 +27,7 @@ impl<T: service::NotesApi> service::NotesApi for Defaults<T> {
         &self,
         mut by: Option<service::CountNotesBy>,
     ) -> service::CountNotesServerResponse {
+        super::call::reached();
         by.get_or_insert(service::CountNotesBy::Day);
         self.0.count_notes(by).await
     }
@@ -34,6 +35,7 @@ impl<T: service::NotesApi> service::NotesApi for Defaults<T> {
         &self,
         mut body: Option<service::ChangeNotesRequest>,
     ) -> service::ChangeNotesServerResponse {
+        super::call::reached();
         body.fill();
         self.0.change_notes(body).await
     }
@@ -41,10 +43,12 @@ impl<T: service::NotesApi> service::NotesApi for Defaults<T> {
         &self,
         mut body: Option<service::AddNotesRequest>,
     ) -> service::AddNotesResponse {
+        super::call::reached();
         body.fill();
         self.0.add_notes(body).await
     }
     async fn get_note(&self, id: i64) -> service::GetNoteResponse {
+        super::call::reached();
         self.0.get_note(id).await
     }
 }
@@ -58,6 +62,7 @@ impl<T: service::ReadersApi> service::ReadersApi for Defaults<T> {
         x_trace_id: Option<String>,
         mut lang: Option<String>,
     ) -> service::ListReadersServerResponse {
+        super::call::reached();
         limit.get_or_insert(10);
         if lang.is_none() {
             lang = Some("en".to_owned());
@@ -65,12 +70,15 @@ impl<T: service::ReadersApi> service::ReadersApi for Defaults<T> {
         self.0.list_readers(page_key, limit, x_trace_id, lang).await
     }
     async fn forget_readers(&self) -> service::ForgetReadersResponse {
+        super::call::reached();
         self.0.forget_readers().await
     }
     async fn delete_all_readers(&self) -> service::DeleteAllReadersResponse {
+        super::call::reached();
         self.0.delete_all_readers().await
     }
     async fn delete_reader(&self, id: String) -> service::DeleteReaderResponse {
+        super::call::reached();
         self.0.delete_reader(id).await
     }
     async fn put_reader(
@@ -78,10 +86,12 @@ impl<T: service::ReadersApi> service::ReadersApi for Defaults<T> {
         id: String,
         mut body: service::Reader,
     ) -> service::PutReaderResponse {
+        super::call::reached();
         body.fill();
         self.0.put_reader(id, body).await
     }
     async fn read_letter(&self, id: String) -> service::ReadLetterResponse {
+        super::call::reached();
         self.0.read_letter(id).await
     }
 }

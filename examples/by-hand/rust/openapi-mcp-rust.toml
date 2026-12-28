@@ -2,11 +2,15 @@ document = "../openapi.json"
 output = "src/api"
 
 [marks]
+x-asks-others = "open-world"
 x-audit = "pass"
-x-called = { http = "http", inside = "inside" }
+x-called = { inside = "inside" }
 x-hidden = "pass"
 x-idempotent = "idempotent"
+x-only-over-http = { true = "http" }
+x-overwrites = "destructive"
 x-owner = "pass"
 x-readonly = "read-only"
 x-secret = "secret"
+x-topics = "pass"
 x-weight = "pass"

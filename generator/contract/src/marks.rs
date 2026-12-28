@@ -55,8 +55,14 @@ pub enum Action {
     Secret,
     /// It says whether an operation only reads.
     ReadOnly,
+    /// It says whether an operation destroys something. Where it does not stand, only a
+    /// `DELETE` does.
+    Destructive,
     /// It says whether a second call of an operation changes nothing more.
     Idempotent,
+    /// It says whether an operation reaches what is outside of the service. Where it does not
+    /// stand, none does.
+    OpenWorld,
     /// It holds words about the values of an enum.
     Values,
     /// It holds the description and the marks of an input that has no body.
@@ -65,8 +71,8 @@ pub enum Action {
     Called(BTreeMap<String, Called>),
 }
 
-const ACTIONS: &str = "expected one of `pass`, `ignore`, `secret`, `read-only`, `idempotent`, \
-    `values`, `input`, or a table that says for each value where the operation can be called";
+const ACTIONS: &str = "expected one of `pass`, `ignore`, `secret`, `read-only`, `destructive`, \
+    `idempotent`, `open-world`, `values`, `input`, or a table that says for each value where the operation can be called";
 
 impl<'de> Deserialize<'de> for Action {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -85,7 +91,9 @@ impl<'de> Deserialize<'de> for Action {
                     "ignore" => Action::Ignore,
                     "secret" => Action::Secret,
                     "read-only" => Action::ReadOnly,
+                    "destructive" => Action::Destructive,
                     "idempotent" => Action::Idempotent,
+                    "open-world" => Action::OpenWorld,
                     "values" => Action::Values,
                     "input" => Action::Input,
                     _ => return Err(E::custom(format!("unknown action `{name}`, {ACTIONS}"))),
@@ -122,7 +130,12 @@ pub struct Marks {
     pub passed: Vec<Mark>,
     secrets: BTreeSet<String>,
     read_only: BTreeMap<String, bool>,
+    destructive: BTreeMap<String, bool>,
     idempotent: BTreeMap<String, bool>,
+    open_world: BTreeMap<String, bool>,
+    /// Whether the settings name a mark for it: then its absence says something too.
+    knows_destructive: bool,
+    knows_open_world: bool,
     called: BTreeMap<String, Called>,
     values: BTreeMap<String, String>,
     inputs: BTreeMap<String, Words>,
@@ -213,7 +226,11 @@ impl Marks {
             settings,
             report: Report::new(name),
             unnamed: BTreeMap::new(),
-            marks: Self::default(),
+            marks: Self {
+                knows_destructive: actions.values().any(|say| *say == Action::Destructive),
+                knows_open_world: actions.values().any(|say| *say == Action::OpenWorld),
+                ..Self::default()
+            },
         };
         for (place, kind) in parts(document) {
             if let Some(Value::Object(object)) = document.at(&place) {
@@ -239,6 +256,21 @@ impl Marks {
     #[must_use]
     pub fn read_only(&self, operation: &str) -> Option<bool> {
         self.read_only.get(operation).copied()
+    }
+
+    /// Whether a mark says that the operation at the place destroys something, or else what
+    /// is so without one. Nothing is known when the settings name no such mark.
+    #[must_use]
+    pub fn destructive(&self, operation: &str, without: bool) -> Option<bool> {
+        let said = self.destructive.get(operation).copied();
+        said.or_else(|| self.knows_destructive.then_some(without))
+    }
+
+    /// The same, of what is outside of the service.
+    #[must_use]
+    pub fn open_world(&self, operation: &str) -> Option<bool> {
+        let said = self.open_world.get(operation).copied();
+        said.or_else(|| self.knows_open_world.then_some(false))
     }
 
     /// Whether a mark says that the operation at the place can be repeated.
@@ -306,6 +338,17 @@ fn names(settings: &str, actions: &Actions) -> Vec<Problem> {
     problems
 }
 
+/// From where an operation with this value of a mark can be called. In a table of TOML each
+/// name is a text, so a number or a boolean is looked for by its own.
+fn way(ways: &BTreeMap<String, Called>, value: &Value) -> Option<Called> {
+    let name = match value {
+        Value::String(text) => text.clone(),
+        Value::Bool(_) | Value::Number(_) => value.to_string(),
+        _ => return None,
+    };
+    ways.get(&name).copied()
+}
+
 struct Reader<'a> {
     actions: &'a Actions,
     settings: &'a str,
@@ -332,7 +375,7 @@ impl Reader<'_> {
             };
             let says = match action {
                 Action::Pass | Action::Ignore | Action::Secret => continue,
-                Action::Called(ways) => match value.as_str().and_then(|value| ways.get(value)) {
+                Action::Called(ways) => match way(ways, value) {
                     Some(called) => json!(format!("{called:?}")),
                     None => continue,
                 },
@@ -401,6 +444,12 @@ impl Reader<'_> {
             (Action::ReadOnly, Value::Bool(says)) => {
                 self.marks.read_only.insert(place, *says);
             }
+            (Action::Destructive, Value::Bool(says)) => {
+                self.marks.destructive.insert(place, *says);
+            }
+            (Action::OpenWorld, Value::Bool(says)) => {
+                self.marks.open_world.insert(place, *says);
+            }
             (Action::Idempotent, Value::Bool(says)) => {
                 self.marks.idempotent.insert(place, *says);
             }
@@ -413,8 +462,8 @@ impl Reader<'_> {
                 self.marks.inputs.insert(place, words);
                 self.object(&inner, Holder::Other, input);
             }
-            (Action::Called(ways), Value::String(value)) if let Some(called) = ways.get(value) => {
-                self.marks.called.insert(place, *called);
+            (Action::Called(ways), value) if let Some(called) = way(ways, value) => {
+                self.marks.called.insert(place, called);
             }
             (Action::Called(_), _) => {
                 let settings = self.settings;

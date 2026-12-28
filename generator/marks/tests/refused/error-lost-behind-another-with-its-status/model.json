@@ -141,7 +141,10 @@
             "type": "structure",
             "members": {
                 "isbn": {
-                    "target": "smithy.api#String"
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
                 }
             },
             "traits": {

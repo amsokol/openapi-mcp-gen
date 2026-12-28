@@ -124,6 +124,16 @@
                             }
                         }
                     },
+                    "410": {
+                        "description": "GetBook410Error 410 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetBook410ErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
                     "423": {
                         "description": "Closed 423 response"
                     },
@@ -414,6 +424,7 @@
             },
             "AddBookResponseContent": {
                 "type": "object",
+                "format": "password",
                 "properties": {
                     "copies": {
                         "type": "integer",
@@ -423,6 +434,49 @@
                         "format": "int32"
                     }
                 }
+            },
+            "BookEaten": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
+            "BookLost": {
+                "type": "object",
+                "description": "says: structure with a constant",
+                "properties": {
+                    "code": {
+                        "$ref": "#/components/schemas/LostCode"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
+            "BookSold": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "$ref": "#/components/schemas/SoldCode"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
             },
             "BookThere": {
                 "type": "object",
@@ -572,6 +626,37 @@
                     "word": {
                         "type": "string",
                         "default": "hello"
+                    },
+                    "secretBlob": {
+                        "type": "string",
+                        "contentEncoding": "byte"
+                    },
+                    "secretEnum": {
+                        "$ref": "#/components/schemas/SecretEnum"
+                    },
+                    "secretList": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "format": "password"
+                    },
+                    "secretMap": {
+                        "$ref": "#/components/schemas/SecretMap"
+                    },
+                    "secretNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "secretStructure": {
+                        "$ref": "#/components/schemas/SecretStructure"
+                    },
+                    "secretTime": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "secretUnion": {
+                        "$ref": "#/components/schemas/SecretUnion"
                     }
                 },
                 "required": [
@@ -587,6 +672,22 @@
                     "poetry"
                 ],
                 "x-shown": "enum"
+            },
+            "GetBook410ErrorResponseContent": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/BookEaten"
+                    },
+                    {
+                        "$ref": "#/components/schemas/BookLost"
+                    },
+                    {
+                        "$ref": "#/components/schemas/BookSold"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ShelfGone"
+                    }
+                ]
             },
             "GetBookResponseContent": {
                 "type": "object",
@@ -614,6 +715,13 @@
                         "type": "string"
                     }
                 }
+            },
+            "LostCode": {
+                "type": "string",
+                "enum": [
+                    "BOOK_LOST",
+                    "SHELF_LOST"
+                ]
             },
             "Names": {
                 "type": "object",
@@ -650,6 +758,65 @@
                     "name"
                 ],
                 "x-shown": "structure"
+            },
+            "SecretEnum": {
+                "type": "string",
+                "format": "password",
+                "enum": [
+                    "HIDDEN"
+                ]
+            },
+            "SecretMap": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "string"
+                },
+                "propertyNames": {
+                    "type": "string"
+                },
+                "format": "password"
+            },
+            "SecretStructure": {
+                "type": "object",
+                "format": "password",
+                "properties": {
+                    "pin": {
+                        "type": "string",
+                        "format": "password"
+                    }
+                }
+            },
+            "SecretUnion": {
+                "format": "password",
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "title": "pin",
+                        "properties": {
+                            "pin": {
+                                "type": "string",
+                                "format": "password"
+                            }
+                        },
+                        "required": [
+                            "pin"
+                        ]
+                    }
+                ]
+            },
+            "ShelfGone": {
+                "type": "object",
+                "properties": {
+                    "shelf": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "shelf"
+                ]
             },
             "ShopPerson": {
                 "type": "object",
@@ -691,6 +858,13 @@
                     }
                 ],
                 "x-shown": "union"
+            },
+            "SoldCode": {
+                "type": "string",
+                "enum": [
+                    "BOOK_SOLD",
+                    "SHELF_SOLD"
+                ]
             },
             "Stars": {
                 "type": "integer",

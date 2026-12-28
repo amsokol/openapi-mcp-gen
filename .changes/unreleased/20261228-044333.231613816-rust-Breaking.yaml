@@ -1,0 +1,4 @@
+project: rust
+kind: Breaking
+body: 'Less code for a document with errors that share a status: what reads a `oneOf` is left out where the type stands only in answers, and these types no longer have `Deserialize`. What to do: if your program reads such an answer itself, read it as `serde_json::Value`, or into a type of your own.'
+time: 2026-12-28T04:43:33.231613816+01:00

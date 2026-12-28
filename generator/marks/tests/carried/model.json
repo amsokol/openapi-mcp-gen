@@ -291,7 +291,67 @@
             },
             "traits": {
                 "example.library#mark": "output",
-                "smithy.api#output": {}
+                "smithy.api#output": {},
+                "smithy.api#sensitive": {}
+            }
+        },
+        "example.library#BookEaten": {
+            "type": "structure",
+            "members": {
+                "code": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
+                },
+                "message": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "example.library#code": "BOOK_EATEN",
+                "smithy.api#error": "client",
+                "smithy.api#httpError": 410
+            }
+        },
+        "example.library#BookLost": {
+            "type": "structure",
+            "members": {
+                "code": {
+                    "target": "example.library#LostCode",
+                    "traits": {
+                        "example.library#mark": "constant beside a reference",
+                        "smithy.api#documentation": "says: constant beside a reference",
+                        "smithy.api#required": {}
+                    }
+                },
+                "message": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "example.library#code": "BOOK_LOST",
+                "smithy.api#documentation": "says: structure with a constant",
+                "smithy.api#error": "client",
+                "smithy.api#httpError": 410
+            }
+        },
+        "example.library#BookSold": {
+            "type": "structure",
+            "members": {
+                "code": {
+                    "target": "example.library#SoldCode",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
+                },
+                "message": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#error": "client",
+                "smithy.api#httpError": 410
             }
         },
         "example.library#BookThere": {
@@ -512,6 +572,30 @@
                         "smithy.api#addedDefault": {},
                         "smithy.api#default": "hello"
                     }
+                },
+                "secretBlob": {
+                    "target": "example.library#SecretBlob"
+                },
+                "secretEnum": {
+                    "target": "example.library#SecretEnum"
+                },
+                "secretList": {
+                    "target": "example.library#SecretList"
+                },
+                "secretMap": {
+                    "target": "example.library#SecretMap"
+                },
+                "secretNumber": {
+                    "target": "example.library#SecretNumber"
+                },
+                "secretStructure": {
+                    "target": "example.library#SecretStructure"
+                },
+                "secretTime": {
+                    "target": "example.library#SecretTime"
+                },
+                "secretUnion": {
+                    "target": "example.library#SecretUnion"
                 }
             }
         },
@@ -618,6 +702,20 @@
             "output": {
                 "target": "example.library#GetBookOutput"
             },
+            "errors": [
+                {
+                    "target": "example.library#BookEaten"
+                },
+                {
+                    "target": "example.library#BookLost"
+                },
+                {
+                    "target": "example.library#BookSold"
+                },
+                {
+                    "target": "example.library#ShelfGone"
+                }
+            ],
             "traits": {
                 "smithy.api#http": {
                     "method": "GET",
@@ -735,6 +833,23 @@
                 "smithy.api#error": "server"
             }
         },
+        "example.library#LostCode": {
+            "type": "enum",
+            "members": {
+                "BOOK_LOST": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "BOOK_LOST"
+                    }
+                },
+                "SHELF_LOST": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "SHELF_LOST"
+                    }
+                }
+            }
+        },
         "example.library#Moment": {
             "type": "timestamp",
             "traits": {
@@ -827,6 +942,100 @@
                 }
             }
         },
+        "example.library#SecretBlob": {
+            "type": "blob",
+            "traits": {
+                "smithy.api#sensitive": {}
+            }
+        },
+        "example.library#SecretEnum": {
+            "type": "enum",
+            "members": {
+                "HIDDEN": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "HIDDEN"
+                    }
+                }
+            },
+            "traits": {
+                "smithy.api#sensitive": {}
+            }
+        },
+        "example.library#SecretList": {
+            "type": "list",
+            "member": {
+                "target": "smithy.api#String"
+            },
+            "traits": {
+                "smithy.api#sensitive": {}
+            }
+        },
+        "example.library#SecretMap": {
+            "type": "map",
+            "key": {
+                "target": "smithy.api#String"
+            },
+            "value": {
+                "target": "smithy.api#String"
+            },
+            "traits": {
+                "smithy.api#sensitive": {}
+            }
+        },
+        "example.library#SecretNumber": {
+            "type": "integer",
+            "traits": {
+                "smithy.api#sensitive": {}
+            }
+        },
+        "example.library#SecretStructure": {
+            "type": "structure",
+            "members": {
+                "pin": {
+                    "target": "example.library#Pin"
+                }
+            },
+            "traits": {
+                "smithy.api#sensitive": {}
+            }
+        },
+        "example.library#SecretTime": {
+            "type": "timestamp",
+            "traits": {
+                "smithy.api#sensitive": {},
+                "smithy.api#timestampFormat": "date-time"
+            }
+        },
+        "example.library#SecretUnion": {
+            "type": "union",
+            "members": {
+                "pin": {
+                    "target": "example.library#Pin"
+                }
+            },
+            "traits": {
+                "smithy.api#sensitive": {}
+            }
+        },
+        "example.library#ShelfGone": {
+            "type": "structure",
+            "members": {
+                "shelf": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
+                },
+                "message": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#error": "client",
+                "smithy.api#httpError": 410
+            }
+        },
         "example.library#Shelves": {
             "type": "list",
             "member": {
@@ -877,6 +1086,23 @@
                 "smithy.api#documentation": "says: union"
             }
         },
+        "example.library#SoldCode": {
+            "type": "enum",
+            "members": {
+                "BOOK_SOLD": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "BOOK_SOLD"
+                    }
+                },
+                "SHELF_SOLD": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "SHELF_SOLD"
+                    }
+                }
+            }
+        },
         "example.library#Stars": {
             "type": "intEnum",
             "members": {
@@ -911,6 +1137,13 @@
             },
             "traits": {
                 "smithy.api#synthetic": {}
+            }
+        },
+        "example.library#code": {
+            "type": "string",
+            "traits": {
+                "smithy.api#documentation": "Its value is the only one of the member `code`: the tests name it as a constant.",
+                "smithy.api#trait": {}
             }
         },
         "example.library#mark": {

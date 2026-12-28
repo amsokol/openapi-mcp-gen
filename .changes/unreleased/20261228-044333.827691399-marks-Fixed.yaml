@@ -1,0 +1,4 @@
+project: marks
+kind: Fixed
+body: '`format: password` is taken out of what is no text, such as a structure or a number with `@sensitive`.'
+time: 2026-12-28T04:43:33.827691399+01:00

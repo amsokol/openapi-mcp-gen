@@ -25,7 +25,13 @@ fn whole() -> Result<String, Box<dyn Error>> {
         name: "openapi.json",
         text: &text("openapi.json")?,
     };
-    Ok(complete(model, openapi, "example.library#Library")?)
+    let constant = "example.library#code=code".parse()?;
+    Ok(complete(
+        model,
+        openapi,
+        "example.library#Library",
+        &[constant],
+    )?)
 }
 
 #[test]

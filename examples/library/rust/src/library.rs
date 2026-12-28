@@ -7,13 +7,15 @@ use jiff::{SignedDuration, Timestamp};
 use crate::api::{
     from_request,
     service::{
-        Book, BookLentResponseContent, BookNotFound, BookNotFoundResponseContent,
+        Book, BookLentResponseContent, BookLentResponseContentCode, BookNotFound, BookNotFoundCode,
+        BookNotFoundResponseContent, BookNotFoundResponseContentCode,
         BorrowBook404ErrorResponseContent, BorrowBookRequestContent, BorrowBookResponse,
-        BorrowBookResponseContent, CardNotFound, Genre, GetBookResponse, ListBooksResponse,
-        ListBooksResponseContent, LoanNotFoundResponseContent, Order, RemindReadersRequestContent,
-        RemindReadersResponse, RemindReadersResponseContent, Reminder, ReturnBookResponse,
-        ReturnBookResponseContent, ServerApi, Subject, SuggestBooksRequestContent,
-        SuggestBooksResponse, SuggestBooksResponseContent,
+        BorrowBookResponseContent, CardNotFound, CardNotFoundCode, Genre, GetBookResponse,
+        ListBooksResponse, ListBooksResponseContent, LoanNotFoundResponseContent,
+        LoanNotFoundResponseContentCode, Order, RemindReadersRequestContent, RemindReadersResponse,
+        RemindReadersResponseContent, Reminder, ReturnBookResponse, ReturnBookResponseContent,
+        ServerApi, Subject, SuggestBooksRequestContent, SuggestBooksResponse,
+        SuggestBooksResponseContent,
     },
 };
 use crate::rights::Caller;
@@ -84,7 +86,7 @@ impl Library {
     }
 }
 
-/// The name of whoever calls. The guard lets nobody borrow or return without one.
+/// The name of whoever calls. The desk lets nobody borrow or return without one.
 fn reader() -> String {
     from_request::<Caller>().map_or_else(String::new, |caller| caller.name)
 }
@@ -126,7 +128,7 @@ impl ServerApi for Library {
         match self.book(&isbn) {
             Some(book) => GetBookResponse::Ok(book.clone()),
             None => GetBookResponse::NotFound(BookNotFoundResponseContent {
-                isbn,
+                code: BookNotFoundResponseContentCode::default(),
                 message: NO_BOOK.to_owned(),
             }),
         }
@@ -138,8 +140,10 @@ impl ServerApi for Library {
         body: BorrowBookRequestContent,
     ) -> BorrowBookResponse {
         if self.book(&isbn).is_none() {
-            let message = NO_BOOK.to_owned();
-            let error = BookNotFound { isbn, message };
+            let error = BookNotFound {
+                code: BookNotFoundCode::default(),
+                message: NO_BOOK.to_owned(),
+            };
             return BorrowBookResponse::NotFound(BorrowBook404ErrorResponseContent::BookNotFound(
                 error,
             ));
@@ -147,7 +151,7 @@ impl ServerApi for Library {
         let mut cards = self.cards.iter();
         if !cards.any(|card| card.number == body.card && card.pin == body.pin) {
             let error = CardNotFound {
-                desk: "Ground floor, left of the door".to_owned(),
+                code: CardNotFoundCode::default(),
                 message: "There is no such card, or its secret number is another.".to_owned(),
             };
             return BorrowBookResponse::NotFound(BorrowBook404ErrorResponseContent::CardNotFound(
@@ -157,6 +161,7 @@ impl ServerApi for Library {
         let mut loans = self.lent();
         if let Some(loan) = loans.iter().find(|loan| loan.isbn == isbn && !loan.is_back) {
             return BorrowBookResponse::Conflict(BookLentResponseContent {
+                code: BookLentResponseContentCode::default(),
                 due: Some(loan.due),
                 message: "Someone else has the book.".to_owned(),
             });
@@ -184,6 +189,7 @@ impl ServerApi for Library {
         let mut own = loans.iter_mut().filter(|other| other.reader == reader);
         let Some(loan) = own.find(|other| other.id == loan) else {
             return ReturnBookResponse::NotFound(LoanNotFoundResponseContent {
+                code: LoanNotFoundResponseContentCode::default(),
                 message: "There is no such loan.".to_owned(),
             });
         };

@@ -17,6 +17,7 @@ use crate::needs::needs;
 use crate::routes::{handler, keep};
 use crate::secrets::secrets;
 use crate::service::{Service, unknown};
+use crate::unread::unread;
 use crate::{Failure, Plan};
 
 /// The first line of each file in Rust. By it the program knows its own files.
@@ -98,6 +99,7 @@ pub fn join(plan: &Plan, service: Service) -> Result<Files, Failure> {
     if !report.problems.is_empty() {
         return Err(Refusal::from(report.problems).into());
     }
+    unread(&mut files, &code, &calls).map_err(|what| unknown(&what))?;
     let theirs = files.remove(NEEDS).unwrap_or_default();
     let mut all: Files = files
         .into_iter()
@@ -354,8 +356,37 @@ enum Said {
     Text,
     Flag,
     Number,
+    /// A list with nothing in it, which can be one of any kind.
+    Nothing,
+    Texts,
+    Flags,
+    Numbers,
     /// Anything else, or values of several kinds: the JSON as a text.
     Json,
+}
+
+impl Said {
+    /// What the values are when some are of one kind and some of another.
+    fn or(self, other: Self) -> Self {
+        let is_list = |kind| matches!(kind, Self::Texts | Self::Flags | Self::Numbers);
+        match (self, other) {
+            (Self::Nothing, kind) | (kind, Self::Nothing) if is_list(kind) => kind,
+            _ if self == other => self,
+            _ => Self::Json,
+        }
+    }
+
+    /// The type of the values in the code.
+    fn kind(self) -> TokenStream {
+        match self {
+            Self::Text | Self::Json => quote!(&'static str),
+            Self::Flag => quote!(bool),
+            Self::Number => quote!(i64),
+            Self::Texts | Self::Nothing => quote!(&'static [&'static str]),
+            Self::Flags => quote!(&'static [bool]),
+            Self::Numbers => quote!(&'static [i64]),
+        }
+    }
 }
 
 impl From<&Value> for Said {
@@ -364,6 +395,15 @@ impl From<&Value> for Said {
             Value::String(_) => Self::Text,
             Value::Bool(_) => Self::Flag,
             Value::Number(number) if number.is_i64() => Self::Number,
+            Value::Array(items) => {
+                let kinds = items.iter().map(|item| match Self::from(item) {
+                    Self::Text => Self::Texts,
+                    Self::Flag => Self::Flags,
+                    Self::Number => Self::Numbers,
+                    _ => Self::Json,
+                });
+                kinds.fold(Self::Nothing, Self::or)
+            }
             _ => Self::Json,
         }
     }
@@ -375,9 +415,7 @@ fn contract(plan: &Plan, calls: &[Call<'_>]) -> TokenStream {
     for mark in &plan.marks.passed {
         let kind = Said::from(&mark.value);
         let known = kinds.entry(&mark.name).or_insert(kind);
-        if *known != kind {
-            *known = Said::Json;
-        }
+        *known = known.or(kind);
     }
     let fields = kinds.iter().map(|(name, kind)| {
         let (field, kind, words) = (
@@ -390,11 +428,7 @@ fn contract(plan: &Plan, calls: &[Call<'_>]) -> TokenStream {
         } else {
             words
         };
-        let kind = match kind {
-            Said::Text | Said::Json => quote!(&'static str),
-            Said::Flag => quote!(bool),
-            Said::Number => quote!(i64),
-        };
+        let kind = kind.kind();
         quote!(#[doc = #words] pub #field: Option<#kind>)
     });
     let marks = |place: &str| {
@@ -482,11 +516,19 @@ fn said(mark: &Mark, kinds: &BTreeMap<&str, Said>) -> TokenStream {
     let field = ident(&mark_name(&mark.name));
     let kind = kinds.get(mark.name.as_str()).copied().unwrap_or(Said::Json);
     let value = match (kind, &mark.value) {
-        (Said::Text, Value::String(text)) => json!(text),
-        (Said::Flag | Said::Number, value) => value.clone(),
-        (_, value) => json!(value.to_string()),
+        (Said::Json, value) => literal(&json!(value.to_string())),
+        (_, Value::Array(items)) => {
+            let items = items.iter().map(literal);
+            quote!(&[#(#items),*])
+        }
+        (_, value) => literal(value),
     };
-    let value = match &value {
+    quote!(#field: Some(#value))
+}
+
+/// A text, a number or a boolean in the code.
+fn literal(value: &Value) -> TokenStream {
+    match value {
         Value::Bool(value) => quote!(#value),
         Value::Number(number) => {
             let number: Result<TokenStream, _> =
@@ -497,8 +539,7 @@ fn said(mark: &Mark, kinds: &BTreeMap<&str, Said>) -> TokenStream {
             let text = other.as_str();
             quote!(#text)
         }
-    };
-    quote!(#field: Some(#value))
+    }
 }
 
 /// A name in the code, even when it is a word of Rust or begins with a digit.

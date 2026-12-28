@@ -6,11 +6,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use openapi_mcp_contract::{Document, Kind, Marks, Report, below, parts};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::punctuated::Punctuated;
-use syn::{Attribute, Ident, Item, Path, Token};
+use syn::{Ident, Item};
 
 use crate::calls::{Call, plain};
-use crate::code::{ANSWERS, Code, Files, Form, ROUTER, Shape, Unknown, address, bare, words};
+use crate::code::{
+    ANSWERS, Code, Files, Form, ROUTER, Shape, Unknown, address, bare, underive, words,
+};
 
 /// The secrets of a document, and which of them were found in the code.
 struct Secrets<'a> {
@@ -49,11 +50,11 @@ pub fn secrets(
     let mut printed = Vec::new();
     for (name, shape, hidden) in secrets.types(code) {
         let name = format_ident!("{name}");
-        silence(files, shape.file, &name)?;
+        underive(files, shape.file, &name, "Debug")?;
         printed.push(debug(&quote!(service::#name), &name, hidden));
     }
     for (path, name, fields) in secrets.beside(calls, files)? {
-        silence(files, path, &name)?;
+        underive(files, path, &name, "Debug")?;
         printed.push(debug(&quote!(service::#name), &name, Some(fields)));
     }
     for place in secrets.lost() {
@@ -305,44 +306,4 @@ impl<'a> Secrets<'a> {
         });
         lost
     }
-}
-
-/// Takes `Debug` out of what is derived for a type.
-fn silence(files: &mut Files, path: &str, name: &Ident) -> Result<(), Unknown> {
-    let unknown = || format!("`Debug` cannot be taken from `{name}` in {path}");
-    let text = files.get_mut(path).ok_or_else(unknown)?;
-    let item = ["struct", "enum"].iter().find_map(|kind| {
-        let start = format!("\npub {kind} {name} {{");
-        text.find(&start)
-    });
-    let item = item.ok_or_else(unknown)?;
-    let before = text.get(..item).unwrap_or_default();
-    let derive = before.rfind("#[derive(").ok_or_else(unknown)?;
-    let debug = before.get(derive..).and_then(|list| list.find("Debug,"));
-    let start = derive + debug.ok_or_else(unknown)?;
-    let after = text.get(start + "Debug,".len()..).unwrap_or_default();
-    let space = after.len() - after.trim_start().len();
-    text.replace_range(start..start + "Debug,".len() + space, "");
-
-    let file = syn::parse_file(text).map_err(|_| unknown())?;
-    let mut items = file.items.iter().filter_map(|item| match item {
-        Item::Struct(item) if item.ident == *name => Some(&item.attrs),
-        Item::Enum(item) if item.ident == *name => Some(&item.attrs),
-        _ => None,
-    });
-    let is_silent = items
-        .next()
-        .is_some_and(|attributes| !derives_debug(attributes));
-    is_silent.then_some(()).ok_or_else(unknown)
-}
-
-fn derives_debug(attributes: &[Attribute]) -> bool {
-    let derives = attributes
-        .iter()
-        .filter(|attribute| attribute.path().is_ident("derive"));
-    let mut names = derives.flat_map(|attribute| {
-        let all = attribute.parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated);
-        all.into_iter().flatten()
-    });
-    names.any(|name| name.is_ident("Debug"))
 }

@@ -28,6 +28,7 @@ for settings in examples/*/smithy-build.json; do
   cargo run --quiet --locked --package smithy-openapi-marks -- \
     --model "$model" --openapi "$openapi" \
     --service "$(sed -nE 's/^ *"service": "([^"]+)".*/\1/p' "$settings")" \
+    --constant 'example.library#errorCode=code' \
     --output "$into/$folder/openapi.json"
 done
 

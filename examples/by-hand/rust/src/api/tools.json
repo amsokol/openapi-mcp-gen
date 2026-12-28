@@ -1,6 +1,7 @@
 [
     {
         "annotations": {
+            "openWorldHint": false,
             "readOnlyHint": true
         },
         "description": "Counts the notes by the days or the weeks in which they were written.",
@@ -42,7 +43,9 @@
     },
     {
         "annotations": {
+            "destructiveHint": false,
             "idempotentHint": true,
+            "openWorldHint": true,
             "readOnlyHint": false
         },
         "description": "Changes how notes are kept.",
@@ -162,7 +165,9 @@
     },
     {
         "annotations": {
+            "destructiveHint": false,
             "idempotentHint": false,
+            "openWorldHint": false,
             "readOnlyHint": false
         },
         "description": "Adds notes, several at once.",
@@ -277,6 +282,7 @@
     },
     {
         "annotations": {
+            "openWorldHint": false,
             "readOnlyHint": true
         },
         "description": "Gives a note.",
@@ -392,6 +398,7 @@
     },
     {
         "annotations": {
+            "openWorldHint": false,
             "readOnlyHint": true
         },
         "description": "Gives the readers, one page at a time.",
@@ -565,7 +572,9 @@
     },
     {
         "annotations": {
+            "destructiveHint": true,
             "idempotentHint": true,
+            "openWorldHint": false,
             "readOnlyHint": false
         },
         "description": "Take a reader out\n\nDeprecated.",
@@ -588,7 +597,9 @@
     },
     {
         "annotations": {
+            "destructiveHint": true,
             "idempotentHint": true,
+            "openWorldHint": false,
             "readOnlyHint": false
         },
         "description": "Writes a reader.",

@@ -17,7 +17,7 @@ pub struct Operation {
     /// The name of its tool, when it can be called over MCP.
     pub tool: Option<&'static str>,
     /// Who may call: one of the lists has to be met, and every requirement in it. Nobody
-    /// checks it but the guard.
+    /// checks it but the host.
     pub security: &'static [&'static [Requirement]],
     /// Its marks.
     pub marks: Marks,

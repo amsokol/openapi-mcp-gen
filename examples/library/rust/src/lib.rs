@@ -1,7 +1,7 @@
 //! The library that lends books: one program that answers over HTTP and over MCP.
 //!
 //! `api` is written by `openapi-mcp-rust` from the contract. By hand are written the
-//! logic, in `library`, and who may come in, in `rights`.
+//! logic, in `library`, who comes in, in `rights`, and what every call passes, in `desk`.
 
 use std::sync::Arc;
 
@@ -11,14 +11,16 @@ use rmcp::transport::streamable_http_server::{
 };
 
 pub mod api;
+mod desk;
 mod library;
 mod rights;
 
+pub use desk::{Desk, Entry};
 pub use library::{Card, Library, Loan};
-pub use rights::{Caller, Callers, Rights};
+pub use rights::{Caller, Callers};
 
 /// The addresses of the contract, and the tools of MCP at `/mcp`.
-pub fn app(service: &api::Service<Library, Rights>, callers: Callers) -> Router {
+pub fn app(service: &api::Service<Library, Desk>, callers: Callers) -> Router {
     let tools = service.tools();
     let mcp = StreamableHttpService::new(
         move || Ok(tools.clone()),

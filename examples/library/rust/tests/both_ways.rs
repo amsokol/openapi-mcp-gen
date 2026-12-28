@@ -3,7 +3,7 @@
 use std::{collections::HashMap, error::Error, sync::Arc};
 
 use example_library::{
-    Caller, Card, Library, Rights,
+    Caller, Card, Desk, Entry, Library,
     api::{
         OPERATIONS, Service,
         service::{Book, BorrowBookRequestContent, Channel, Genre},
@@ -11,7 +11,7 @@ use example_library::{
     app,
 };
 use jiff::Timestamp;
-use reqwest::{Method, header::AUTHORIZATION};
+use reqwest::{Method, StatusCode, header::AUTHORIZATION};
 use rmcp::{
     ClientLifecycleMode, ClientServiceExt, RoleClient, ServiceError,
     model::{CacheScope, CallToolRequestParams, CallToolResult, ProtocolVersion},
@@ -62,11 +62,12 @@ fn library() -> Library {
 struct Open {
     address: String,
     library: Library,
+    desk: Desk,
 }
 
 impl Open {
     async fn new() -> Result<Self, Failed> {
-        let library = library();
+        let (library, desk) = (library(), Desk::default());
         let readers = (0..COUNT).map(|number| {
             let caller = Caller {
                 name: format!("Reader {number}"),
@@ -79,13 +80,20 @@ impl Open {
             is_staff: true,
         };
         let callers: HashMap<_, _> = readers.chain([("staff".to_owned(), staff)]).collect();
-        let app = app(&Service::new(library.clone(), Rights), Arc::new(callers));
+        let app = app(
+            &Service::new(library.clone(), desk.clone()),
+            Arc::new(callers),
+        );
         // The routes work under another address too.
         let app = axum::Router::new().nest("/v1", app.clone()).merge(app);
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let address = format!("http://{}", listener.local_addr()?);
         tokio::spawn(async move { axum::serve(listener, app).await });
-        Ok(Self { address, library })
+        Ok(Self {
+            address,
+            library,
+            desk,
+        })
     }
 
     /// The status and the text of the answer over HTTP.
@@ -251,6 +259,27 @@ async fn the_same_call_gets_the_same_answer() -> Checked {
     Ok(())
 }
 
+/// Both are 404 with the same members, so only the code tells them apart.
+#[tokio::test]
+async fn errors_with_one_status_have_codes_of_their_own() -> Checked {
+    let open = Open::new().await?;
+    let client = open.mcp(Some("reader-1")).await?;
+    for (number, pin, code) in [(999, PIN, "BOOK_NOT_FOUND"), (6, PIN + 1, "CARD_NOT_FOUND")] {
+        let path = format!("/books/{}/loans", isbn(number));
+        let body = json!({ "card": CARD, "pin": pin });
+        let (status, answer) = open
+            .http(Some("reader-1"), "POST", &path, Some(body))
+            .await?;
+        assert_eq!(status, "404 Not Found");
+        let answer: Value = serde_json::from_str(&answer)?;
+        assert_eq!(answer.get("code"), Some(&json!(code)));
+        let arguments = json!({ "isbn": isbn(number), "card": CARD, "pin": pin });
+        let result = call(&client, "borrow_book", &arguments).await?;
+        assert!(text(&result).contains(code), "{}", text(&result));
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn both_ways_lead_to_one_library() -> Checked {
     let open = Open::new().await?;
@@ -316,7 +345,7 @@ async fn what_breaks_a_limit_does_not_reach_the_logic() -> Checked {
         ),
     ] {
         let (status, answer) = open.http(Some("reader-1"), method, &path, body).await?;
-        assert_eq!(status, "422 Unprocessable Entity", "{path}");
+        assert_eq!(status, "400 Bad Request", "{path}");
         let answer: Value = serde_json::from_str(&answer)?;
 
         let result = call(&client, tool, &arguments).await?;
@@ -326,16 +355,17 @@ async fn what_breaks_a_limit_does_not_reach_the_logic() -> Checked {
         let problem: Value = serde_json::from_str(problem)?;
         // Both tell the same, but for the place, since a tool has no body and no path, and
         // for the words, which say more to a model.
-        for key in ["type", "title", "status", "code"] {
+        for key in ["code", "message"] {
             assert_eq!(problem.get(key), answer.get(key), "{tool} {key}");
         }
-        let code = "/errors/0/code";
-        assert_eq!(problem.pointer(code), answer.pointer(code), "{tool}");
-        assert_eq!(
-            problem.pointer("/errors/0/location"),
-            Some(&json!(location))
-        );
-        let words = problem.pointer("/errors/0/message").and_then(Value::as_str);
+        assert_eq!(problem.get("code"), Some(&json!("INVALID_REQUEST")));
+        let rule = "/problems/0/rule";
+        assert_eq!(problem.pointer(rule), answer.pointer(rule), "{tool}");
+        assert!(answer.pointer(rule).is_some(), "{answer}");
+        assert_eq!(problem.pointer("/problems/0/place"), Some(&json!(location)));
+        let words = problem
+            .pointer("/problems/0/message")
+            .and_then(Value::as_str);
         assert_eq!(words, Some(message), "{tool}");
     }
     let odd = call(
@@ -345,16 +375,16 @@ async fn what_breaks_a_limit_does_not_reach_the_logic() -> Checked {
     )
     .await?;
     assert!(
-        text(&odd).starts_with("422 "),
+        text(&odd).starts_with("400 "),
         "an argument that the tool does not have"
     );
     let missing = call(&client, "get_book", &json!({})).await?;
     assert!(
-        text(&missing).starts_with("422 "),
+        text(&missing).starts_with("400 "),
         "without an argument that it needs"
     );
     assert!(
-        text(&missing).contains(r#""location":"/isbn""#),
+        text(&missing).contains(r#""place":"/isbn""#),
         "{}",
         text(&missing)
     );
@@ -442,7 +472,7 @@ async fn an_operation_is_only_where_the_contract_has_it() -> Checked {
 }
 
 #[tokio::test]
-async fn the_guard_is_asked_before_the_arguments_are_looked_at() -> Checked {
+async fn the_desk_is_asked_before_the_arguments_are_looked_at() -> Checked {
     let open = Open::new().await?;
     let client = open.mcp(None).await?;
     let tools = client.list_all_tools().await?;
@@ -459,8 +489,17 @@ async fn the_guard_is_asked_before_the_arguments_are_looked_at() -> Checked {
         .await?;
     assert_eq!(status, "401 Unauthorized");
     let result = call(&client, "borrow_book", &json!({ "isbn": "abc" })).await?;
-    assert_eq!(text(&result), format!("{status}\n{answer}"));
-    assert!(answer.contains("Show who you are."));
+    let expected = format!("{status}\nwww-authenticate: Bearer\n{answer}");
+    assert_eq!(text(&result), expected);
+    let expected = json!({ "code": "UNAUTHORIZED", "message": "Show who you are." });
+    assert_eq!(serde_json::from_str::<Value>(&answer)?, expected);
+    // The journal has both, and not that the tools were listed.
+    let refused = Entry {
+        operation: "BorrowBook",
+        caller: None,
+        status: StatusCode::UNAUTHORIZED,
+    };
+    assert_eq!(open.desk.journal(), [refused.clone(), refused]);
 
     let (status, _) = open.http(Some("nobody"), "GET", "/books", None).await?;
     assert_eq!(status, "401 Unauthorized", "a token that nobody has");
@@ -525,7 +564,7 @@ async fn a_secret_does_not_show() -> Checked {
     let arguments = json!({ "isbn": isbn(1), "card": card, "pin": pin });
     let result = call(&client, "borrow_book", &arguments).await?;
     for told in [answer.as_str(), text(&result)] {
-        assert!(told.contains("422"), "{told}");
+        assert!(told.contains("INVALID_REQUEST"), "{told}");
         assert!(!told.contains(card) && !told.contains("77123"), "{told}");
     }
     Ok(())

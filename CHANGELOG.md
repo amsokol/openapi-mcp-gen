@@ -31,6 +31,10 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 - An example: the contract of a library that lends books, with marks for who may call an operation and where, and the whole OpenAPI document of it.
 - The library that lends books is a program in Rust, which answers over HTTP and over MCP from one process. A second example is made from a document that was written by hand.
 
+### Changed
+
+- The example of the library has a `Host` with rights and a journal, errors with constant codes, and refusals in the form of its contract.
+
 ### Internal
 
 - The gate, the rules, the tools and the documents of the repository.
@@ -38,3 +42,4 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 - The workflows keep openapi-to-rust, which they build from its source, for the next run. A release builds it anew.
 - The README says how mise installs `smithy-openapi-marks`, and `mise run release` tells a command for the tag that works for those who sign their tags.
 - Stage 3 of the roadmap is done: both programs have their first release, and mise installs them.
+- The roadmap has a stage for what the use of `openapi-mcp-rust` shows; Go comes after it.

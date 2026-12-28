@@ -24,6 +24,21 @@ Every change of one part of `openapi-mcp-gen`, newest first: of the program in w
 
 [Semantic Versioning](https://semver.org/), and before 1.0.0 the way Cargo reads it: a breaking change raises the minor version, `0.4.2` to `0.5.0`, everything else the patch.
 
+## Unreleased
+
+### Breaking
+
+- Two errors with one status that differ only by a member that can be left out are refused, since an answer without it could be either. What to do: put `@required` on that member, or give each error a constant code with `--constant`.
+
+### Added
+
+- `--constant 'example.library#errorCode=code'` makes the value of a trait the only value, `const`, of a member. Errors with one status that differ only by their code are now taken.
+- Errors with one status are taken too when a member that both require is of two enums without a common value.
+
+### Fixed
+
+- `format: password` is taken out of what is no text, such as a structure or a number with `@sensitive`.
+
 ## 0.1.0 - 2026-12-28
 
 ### Breaking

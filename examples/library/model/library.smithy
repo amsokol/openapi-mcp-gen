@@ -19,7 +19,11 @@ service Library {
         SuggestBooks
     ]
     errors: [
+        InvalidRequest
+        Unauthorized
+        Forbidden
         TooManyRequests
+        InternalError
     ]
 }
 
@@ -293,36 +297,112 @@ string LoanId
 @timestampFormat("date-time")
 timestamp Moment
 
-// Errors. Two that share a status differ in their members, so that a caller over HTTP
-// can tell them apart.
+// Errors. A caller knows each by its code. In the document it is the only value of the member
+// `code`: the option `--constant example.library#errorCode=code` of smithy-openapi-marks says so.
+
+/// The request breaks the contract, and the library has not looked at it.
+@error("client")
+@httpError(400)
+@errorCode("INVALID_REQUEST")
+structure InvalidRequest {
+    @required
+    code: String
+
+    @required
+    message: String
+
+    /// What is wrong with it, when it is known.
+    @required
+    problems: Problems
+}
+
+list Problems {
+    member: Problem
+}
+
+/// What is wrong with a value of a request.
+structure Problem {
+    /// Which rule it breaks, such as `maximum`.
+    @required
+    rule: String
+
+    /// Where it stands, a JSON pointer.
+    @required
+    place: String
+
+    @required
+    message: String
+}
+
+/// The caller has to show who they are. The header `WWW-Authenticate` says how; Smithy lets no
+/// contract name it.
+@error("client")
+@httpError(401)
+@errorCode("UNAUTHORIZED")
+structure Unauthorized {
+    @required
+    code: String
+
+    @required
+    message: String
+}
+
+/// The caller may not do this.
+@error("client")
+@httpError(403)
+@errorCode("FORBIDDEN")
+structure Forbidden {
+    @required
+    code: String
+
+    @required
+    message: String
+}
+
+/// Something is broken in the library.
+@error("server")
+@httpError(500)
+@errorCode("INTERNAL_ERROR")
+structure InternalError {
+    @required
+    code: String
+
+    @required
+    message: String
+}
 
 /// The library has no such book.
 @error("client")
 @httpError(404)
+@errorCode("BOOK_NOT_FOUND")
 structure BookNotFound {
     @required
-    message: String
+    code: String
 
     @required
-    isbn: Isbn
+    message: String
 }
 
 /// There is no such card, or its secret number is another.
 @error("client")
 @httpError(404)
+@errorCode("CARD_NOT_FOUND")
 structure CardNotFound {
     @required
-    message: String
+    code: String
 
-    /// Where the library gives out cards.
     @required
-    desk: String
+    message: String
 }
 
 /// Someone else has the book.
 @error("client")
 @httpError(409)
+@errorCode("BOOK_LENT")
 structure BookLent {
+    @required
+    code: String
+
     @required
     message: String
 
@@ -333,7 +413,11 @@ structure BookLent {
 /// There is no such loan.
 @error("client")
 @httpError(404)
+@errorCode("LOAN_NOT_FOUND")
 structure LoanNotFound {
+    @required
+    code: String
+
     @required
     message: String
 }
@@ -342,7 +426,11 @@ structure LoanNotFound {
 @error("client")
 @httpError(429)
 @retryable(throttling: true)
+@errorCode("TOO_MANY_REQUESTS")
 structure TooManyRequests {
+    @required
+    code: String
+
     @required
     message: String
 }

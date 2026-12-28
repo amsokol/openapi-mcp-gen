@@ -293,6 +293,7 @@ impl Writer<'_> {
         let names = call.arguments.iter().map(|argument| argument.name);
         quote! {
             async fn #method(&self, #(#inputs),*) -> #output {
+                super::call::reached();
                 #lines
                 self.0.#method(#(#names),*).await
             }

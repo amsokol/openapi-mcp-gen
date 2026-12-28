@@ -1,0 +1,6 @@
+document = "openapi.json"
+output = "src/api"
+
+[marks]
+x-destroys = "destructive"
+x-readonly = "read-only"

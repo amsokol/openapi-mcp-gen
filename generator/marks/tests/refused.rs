@@ -6,7 +6,7 @@ use std::path::Path;
 
 use openapi_mcp_contract::Source;
 use serde_json::Value;
-use smithy_openapi_marks::complete;
+use smithy_openapi_marks::{Constant, complete};
 
 /// Without this a case could be refused for what all of them have in common.
 #[test]
@@ -23,6 +23,7 @@ fn what_stands_beside_the_cases_is_whole() {
             text: &text("openapi.json"),
         },
         text("service.txt").trim(),
+        &[],
     );
     let json = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     assert_eq!(json(&result.unwrap()), json(&text("openapi.json")));
@@ -48,6 +49,11 @@ fn each_case_is_refused_with_its_message() {
                 .or_else(|_| fs::read_to_string(root.join(file)))
                 .unwrap()
         };
+        let constants = fs::read_to_string(case.join("constants.txt")).unwrap_or_default();
+        let constants: Vec<Constant> = constants
+            .lines()
+            .map(|constant| constant.parse().unwrap())
+            .collect();
         let result = complete(
             Source {
                 name: "model.json",
@@ -58,6 +64,7 @@ fn each_case_is_refused_with_its_message() {
                 text: &text("openapi.json"),
             },
             text("service.txt").trim(),
+            &constants,
         );
         let expected = fs::read_to_string(case.join("message.txt")).unwrap();
         let said = result.map_or_else(|refusal| format!("{refusal}\n"), |_| "nothing".to_owned());

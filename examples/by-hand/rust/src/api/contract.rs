@@ -12,6 +12,8 @@ pub struct Marks {
     pub hidden: Option<bool>,
     /// The mark `x-owner`.
     pub owner: Option<&'static str>,
+    /// The mark `x-topics`.
+    pub topics: Option<&'static [&'static str]>,
     /// The mark `x-weight`.
     pub weight: Option<i64>,
 }
@@ -20,6 +22,7 @@ const NO_MARKS: Marks = Marks {
     audit: None,
     hidden: None,
     owner: None,
+    topics: None,
     weight: None,
 };
 
@@ -202,6 +205,7 @@ pub static OPERATIONS: &[Operation] = &[
         ],
         marks: Marks {
             audit: Some("{\"keep\":\"30 days\"}"),
+            topics: Some(&["people", "keys"]),
             weight: Some(5),
             ..NO_MARKS
         },

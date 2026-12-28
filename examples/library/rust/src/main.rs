@@ -3,7 +3,7 @@
 use std::{collections::HashMap, error::Error, sync::Arc, time::Duration};
 
 use example_library::{
-    Caller, Card, Library, Rights,
+    Caller, Card, Desk, Library,
     api::{
         Service,
         service::{Book, Genre, RemindReadersRequestContent, ServerApi as _},
@@ -40,7 +40,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
     };
     let callers = Arc::new(HashMap::from([("token-of-anna".to_owned(), anna)]));
 
-    let service = Service::new(Library::new(books, vec![card], Timestamp::now), Rights);
+    let service = Service::new(
+        Library::new(books, vec![card], Timestamp::now),
+        Desk::default(),
+    );
     let app = app(&service, callers);
     // An operation "only inside" is called by the program itself.
     tokio::spawn(async move {

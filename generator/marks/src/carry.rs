@@ -2,6 +2,7 @@
 //! plugin has left out. What has no place there, or has lost it, is a problem.
 
 mod authentication;
+mod constants;
 mod errors;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,6 +11,7 @@ use openapi_mcp_contract::{Document, Problem, below};
 use serde_json::{Value, json};
 
 use self::errors::Found;
+use crate::constant::Constant;
 use crate::model::{Model, targets, text};
 use crate::openapi::unfold;
 use crate::traits::{self, DEPRECATED, Handling, INPUT, VALUES};
@@ -92,6 +94,8 @@ struct Carrier<'a> {
     model_name: &'a str,
     openapi: Document,
     openapi_name: &'a str,
+    /// The traits whose value is the only one of a member.
+    constants: &'a [Constant],
     /// The names of extensions, each with the trait it stands for.
     names: BTreeMap<String, String>,
     /// The errors that share a status with another one in some operation.
@@ -112,8 +116,10 @@ pub fn carry(
     (model_name, model): (&str, &Model),
     (openapi_name, openapi): (&str, Document),
     service: &str,
+    constants: &[Constant],
 ) -> Result<Document, Vec<Problem>> {
-    let mut carrier = Carrier::new((model_name, model), (openapi_name, openapi));
+    let mut carrier = Carrier::new((model_name, model), (openapi_name, openapi), constants);
+    carrier.known_constants();
     carrier.service(service);
     if carrier.problems.is_empty() {
         carrier.nothing_is_left(service);
@@ -131,12 +137,14 @@ impl<'a> Carrier<'a> {
     fn new(
         (model_name, model): (&'a str, &'a Model),
         (openapi_name, openapi): (&'a str, Document),
+        constants: &'a [Constant],
     ) -> Self {
         Self {
             model,
             model_name,
             openapi,
             openapi_name,
+            constants,
             names: traits::taken(),
             sharing: BTreeSet::new(),
             walked: BTreeSet::new(),
@@ -343,6 +351,10 @@ impl<'a> Carrier<'a> {
             _ => body,
         };
 
+        if let Some(body) = &body {
+            self.no_password(body);
+        }
+        self.constants_of(&owner);
         self.words_of_part(&owner, part, body.as_deref());
         for member in &members {
             self.member_of_part(member, part, schema.as_deref(), body.as_deref());
@@ -543,6 +555,7 @@ impl<'a> Carrier<'a> {
             }
         }
         self.type_of(member, kind, &schema);
+        self.constant(member, kind, &place);
         if shape.is_some() {
             self.inside(target, kind, &schema);
         }
@@ -566,6 +579,7 @@ impl<'a> Carrier<'a> {
                 self.openapi.set(schema, key, json!(bound));
             }
         }
+        self.no_password(schema);
         let written = self.openapi.text(schema, "type").to_owned();
         let expected = match kind {
             "boolean" => "boolean",
@@ -609,10 +623,22 @@ impl<'a> Carrier<'a> {
         }
     }
 
+    /// Takes the format that the plugin gives to every secret out of one that is no text. There
+    /// it says nothing, and `x-sensitive` says that it is a secret.
+    fn no_password(&mut self, schema: &str) {
+        let text = |key| self.openapi.text(schema, key);
+        if text("format") == "password" && text("type") != "string" {
+            self.openapi.remove(schema, "format");
+        }
+    }
+
     /// Goes into a shape, once for each of its schemas.
     fn inside(&mut self, id: &'a str, kind: &str, schema: &str) {
         if !self.walked.insert((id.to_owned(), schema.to_owned())) {
             return;
+        }
+        if let Some(owner) = self.shape(id) {
+            self.constants_of(&owner);
         }
         for member in self.members(id) {
             match (kind, member.id.rsplit('$').next().unwrap_or_default()) {
@@ -719,6 +745,7 @@ impl<'a> Carrier<'a> {
 
     /// Writes a mark, unless its name stands for something else already.
     fn mark(&mut self, owner: &Owner<'_>, id: &str, value: &Value, place: &str) {
+        self.is_on_a_structure(owner, id);
         let (key, value) = traits::extension(self.model, id, value);
         let other = self
             .names
@@ -875,7 +902,7 @@ mod tests {
         let shapes = model::read(source("model.json", shapes)).unwrap();
         let document = include_str!("../tests/refused/openapi.json");
         let document = openapi::read(source("openapi.json", document)).unwrap();
-        let mut carrier = Carrier::new(("model.json", &shapes), ("openapi.json", document));
+        let mut carrier = Carrier::new(("model.json", &shapes), ("openapi.json", document), &[]);
 
         carrier.service("example.library#Library");
         carrier.nothing_is_left("example.library#Library");

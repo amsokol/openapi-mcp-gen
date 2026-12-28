@@ -127,7 +127,7 @@
         "description": "says: member to number of an enum"
     },
 
-    "/components/schemas/AddBookResponseContent": { "x-mark": "output" },
+    "/components/schemas/AddBookResponseContent": { "x-mark": "output", "x-sensitive": true, "format": null },
     "/components/schemas/AddBookResponseContent/properties/copies": { "x-mark": "member of the answer" },
 
     "/components/schemas/BookThere": { "x-mark": "error", "x-retryable": { "throttling": true } },
@@ -149,7 +149,7 @@
     },
     "/components/schemas/Stars": { "x-enum-values": { "2": { "description": "says: number of the enum" } } },
 
-    "/components/schemas/Person": { "x-mark": "structure", "x-sensitive": true },
+    "/components/schemas/Person": { "x-mark": "structure", "x-sensitive": true, "format": null },
     "/components/schemas/Person/properties/name": { "x-mark": "member of the structure" },
     "/components/schemas/Person/properties/teacher": { "description": "says: member that leads back" },
 
@@ -177,6 +177,30 @@
         "$ref": "#/components/schemas/Cover"
     },
     "/components/schemas/Everything/properties/short": { "minimum": -32768, "maximum": 32767 },
+
+    "/components/schemas/Everything/properties/secretBlob": {
+        "x-sensitive": true,
+        "format": "byte",
+        "contentEncoding": "base64"
+    },
+    "/components/schemas/SecretEnum": { "x-sensitive": true },
+    "/components/schemas/Everything/properties/secretList": { "x-sensitive": true, "format": null },
+    "/components/schemas/SecretMap": { "x-sensitive": true, "format": null },
+    "/components/schemas/Everything/properties/secretNumber": { "x-sensitive": true },
+    "/components/schemas/SecretStructure": { "x-sensitive": true, "format": null },
+    "/components/schemas/SecretStructure/properties/pin": { "x-mark": "secret string", "x-sensitive": true },
+    "/components/schemas/Everything/properties/secretTime": { "x-sensitive": true },
+    "/components/schemas/SecretUnion": { "x-sensitive": true, "format": null },
+    "/components/schemas/SecretUnion/oneOf/0/properties/pin": { "x-mark": "secret string", "x-sensitive": true },
+
+    "/components/schemas/BookEaten": { "x-code": "BOOK_EATEN" },
+    "/components/schemas/BookEaten/properties/code": { "const": "BOOK_EATEN" },
+    "/components/schemas/BookLost": { "x-code": "BOOK_LOST" },
+    "/components/schemas/BookLost/properties/code": {
+        "description": "says: constant beside a reference",
+        "x-mark": "constant beside a reference",
+        "const": "BOOK_LOST"
+    },
 
     "/components/schemas/UnpaidResponseContent": { "x-mark": "error of another namespace" },
     "/components/schemas/ShopPerson": { "x-mark": "structure under another name" },

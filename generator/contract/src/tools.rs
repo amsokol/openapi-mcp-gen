@@ -125,7 +125,7 @@ pub fn tool(
     if !words.is_empty() {
         told.insert("description".to_owned(), json!(words.join("\n\n")));
     }
-    told.insert("annotations".to_owned(), hints(marks, operation));
+    told.insert("annotations".to_owned(), hints(marks, report, operation));
     told.insert("inputSchema".to_owned(), input);
     if let Some(output) = output {
         told.insert("outputSchema".to_owned(), output);
@@ -140,15 +140,41 @@ pub fn tool(
 
 /// What a client is told of the effect of a tool: a mark says it, or else the method,
 /// by what HTTP promises of it.
-fn hints(marks: &Marks, operation: &Operation) -> Value {
+fn hints(marks: &Marks, report: &mut Report, operation: &Operation) -> Value {
     let (place, method) = (operation.place.as_str(), operation.method.as_str());
     let safe = ["GET", "HEAD", "OPTIONS", "TRACE"].contains(&method);
-    if marks.read_only(place).unwrap_or(safe) {
-        return json!({ "readOnlyHint": true });
+    let mut hints = Map::new();
+    if let Some(reaches_out) = marks.open_world(place) {
+        hints.insert("openWorldHint".to_owned(), json!(reaches_out));
+    }
+    let reads = marks.read_only(place);
+    let only_reads = reads.unwrap_or(safe);
+    let destroys = marks.destructive(place, method == "DELETE" && !only_reads);
+    if only_reads {
+        if destroys == Some(true) {
+            let by = if reads.is_some() {
+                "another mark"
+            } else {
+                "its method"
+            };
+            report.add(
+                place,
+                format!("A mark says that the operation destroys something, and it only reads by {by}."),
+                "take the mark away, or say with a mark for \"read-only\" that the operation does more than read.",
+            );
+        }
+        // The other hints speak only of a tool that changes something.
+        hints.insert("readOnlyHint".to_owned(), json!(true));
+        return Value::Object(hints);
     }
     let repeated = marks.idempotent(place);
     let repeated = repeated.unwrap_or(safe || ["PUT", "DELETE"].contains(&method));
-    json!({ "readOnlyHint": false, "idempotentHint": repeated })
+    hints.insert("readOnlyHint".to_owned(), json!(false));
+    hints.insert("idempotentHint".to_owned(), json!(repeated));
+    if let Some(destroys) = destroys {
+        hints.insert("destructiveHint".to_owned(), json!(destroys));
+    }
+    Value::Object(hints)
 }
 
 fn input(

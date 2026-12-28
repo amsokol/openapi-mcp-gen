@@ -56,6 +56,7 @@ fn a_whole_contract_gives_the_document_and_no_words() {
         "openapi.json",
         &file,
     )
+    .args(["--constant", "example.library#code=code"])
     .output()
     .unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
@@ -64,6 +65,30 @@ fn a_whole_contract_gives_the_document_and_no_words() {
     let written = fs::read_to_string(file).unwrap();
     assert!(written.contains("\"x-mark\": \"operation\""), "{written}");
     assert!(written.ends_with("}\n"), "{written}");
+}
+
+/// The word that says which trait gives a member its value is taken, and a wrong one is not.
+#[test]
+fn a_constant_is_written_or_told_to_be_wrong() {
+    let file = folder("constant").unwrap().join("library.json");
+    let files = tests().join("carried");
+    let with = |constant: &str| {
+        program(&files, "model.json", "openapi.json", &file)
+            .args(["--constant", constant])
+            .output()
+            .unwrap()
+    };
+    let output = with("example.library#code=code");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    let written = fs::read_to_string(&file).unwrap();
+    assert!(written.contains("\"const\": \"BOOK_LOST\""), "{written}");
+
+    for wrong in ["code", "code=code", "example.library#code=", "=code"] {
+        let output = with(wrong);
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert!(said.contains("write the whole ID of a trait"), "{said}");
+        assert_eq!(output.status.code(), Some(2), "{wrong}");
+    }
 }
 
 #[test]
@@ -142,6 +167,7 @@ fn a_document_that_cannot_be_written_is_no_refusal() {
         "openapi.json",
         Path::new("no-such-folder/library.json"),
     )
+    .args(["--constant", "example.library#code=code"])
     .output()
     .unwrap();
     assert_cannot(

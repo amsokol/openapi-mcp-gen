@@ -128,6 +128,11 @@
                     }
                 ],
                 "x-weight": 5,
+                "x-overwrites": true,
+                "x-topics": [
+                    "people",
+                    "keys"
+                ],
                 "x-audit": {
                     "keep": "30 days"
                 },
@@ -214,7 +219,7 @@
                     "Readers"
                 ],
                 "description": "The letter to a reader, to be printed.",
-                "x-called": "http",
+                "x-only-over-http": true,
                 "parameters": [
                     {
                         "name": "id",
@@ -320,6 +325,7 @@
                 ],
                 "description": "Changes how notes are kept.",
                 "x-readonly": false,
+                "x-asks-others": true,
                 "x-idempotent": true,
                 "requestBody": {
                     "content": {

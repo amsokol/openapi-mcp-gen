@@ -24,6 +24,10 @@ structure shownWithoutName {}
 @trait
 structure staffOnly {}
 
+/// Its value is the only one of the member `code`: the tests name it as a constant.
+@trait
+string code
+
 /// says: service
 @title("title: service")
 @tags(["public"])
@@ -174,6 +178,7 @@ structure AddBookInput {
 }
 
 @mark("output")
+@sensitive
 @output
 structure AddBookOutput {
     /// says: header of the answer
@@ -273,6 +278,65 @@ operation GetBook {
         everything: Everything
         old: OldNumber
     }
+
+    // All of one status, each apart from the others by a value that it always has.
+    errors: [
+        BookEaten
+        BookLost
+        BookSold
+        ShelfGone
+    ]
+}
+
+@code("BOOK_EATEN")
+@error("client")
+@httpError(410)
+structure BookEaten {
+    @required
+    code: String
+
+    message: String
+}
+
+/// says: structure with a constant
+@code("BOOK_LOST")
+@error("client")
+@httpError(410)
+structure BookLost {
+    /// says: constant beside a reference
+    @mark("constant beside a reference")
+    @required
+    code: LostCode
+
+    message: String
+}
+
+@error("client")
+@httpError(410)
+structure BookSold {
+    @required
+    code: SoldCode
+
+    message: String
+}
+
+@error("client")
+@httpError(410)
+structure ShelfGone {
+    @required
+    shelf: String
+
+    message: String
+}
+
+enum LostCode {
+    BOOK_LOST
+    SHELF_LOST
+}
+
+enum SoldCode {
+    BOOK_SOLD
+    SHELF_SOLD
 }
 
 @auth([httpApiKeyAuth])
@@ -393,6 +457,16 @@ structure Everything {
 
     @addedDefault
     word: Word = "hello"
+
+    // The plugin calls every secret a password.
+    secretBlob: SecretBlob
+    secretEnum: SecretEnum
+    secretList: SecretList
+    secretMap: SecretMap
+    secretNumber: SecretNumber
+    secretStructure: SecretStructure
+    secretTime: SecretTime
+    secretUnion: SecretUnion
 }
 
 @private
@@ -437,4 +511,40 @@ list Readers {
     /// says: item with a type of its own
     @mark("item with a type of its own")
     member: Person
+}
+
+@sensitive
+blob SecretBlob
+
+@sensitive
+enum SecretEnum {
+    HIDDEN
+}
+
+@sensitive
+list SecretList {
+    member: String
+}
+
+@sensitive
+map SecretMap {
+    key: String
+    value: String
+}
+
+@sensitive
+integer SecretNumber
+
+@sensitive
+structure SecretStructure {
+    pin: Pin
+}
+
+@sensitive
+@timestampFormat("date-time")
+timestamp SecretTime
+
+@sensitive
+union SecretUnion {
+    pin: Pin
 }

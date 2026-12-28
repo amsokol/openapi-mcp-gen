@@ -24,7 +24,7 @@ OpenAPI document
 
 **The generator of the tools knows nothing of Smithy.** It reads the document and its own settings, whatever the document was made of: the names of the marks stand in the settings, not in the code. So the [way from Smithy](#from-smithy-to-openapi), which is a part of this repository too, can be replaced or taken out, and the generator stays as it is.
 
-One command runs all of it, and its results are committed. By hand are written only the logic behind the interface, and in the host, the program that uses the code, the check of who comes in.
+One command runs all of it, and its results are committed. By hand are written only the logic behind the interface, and in the host, the program that uses the code, what it does around every call.
 
 - **The ready generators** are [openapi-to-rust](https://crates.io/crates/openapi-to-rust) for Rust and [ogen](https://github.com/ogen-go/ogen) for Go. One document in OpenAPI 3.1 serves both.
 - **No fork.** What a ready generator lacks is written beside its code until its authors have it.
@@ -37,7 +37,7 @@ One command runs all of it, and its results are committed. By hand are written o
 ```text
 src/api/
 ├── service/             by openapi-to-rust: the types, the interface of the logic, the routes
-├── mod.rs               Service, which joins the logic and the guard; with four files beside
+├── mod.rs               Service, which joins the logic and the host; with four files beside
 │                        it the same for every document
 ├── contract.rs          each operation with its marks and with who may call it
 ├── calls.rs             from the arguments of a tool to the logic
@@ -59,16 +59,26 @@ For this openapi-to-rust gets a copy of the document with a number as each descr
 
 It is the same over HTTP and over MCP:
 
-1. **The host** finds out who calls and puts it into the extensions of the request, in a layer of its own around both.
-2. **`Guard`** gets the operation, its marks, its `security` and those extensions, and lets the call through or not. It is asked before the arguments are looked at. `tools/list` shows only the tools that it lets through, so the list is marked as private to the caller.
+1. **A layer of the program** around both finds out who calls and puts it into the extensions of the request.
+2. **`Host::call`** gets the operation, its marks, its `security`, those extensions and `Proceed`, the rest of the way. It refuses the call with an answer of its own, or runs the rest and gets its answer. So a journal sees every call, and a transaction begins before the logic and ends by the status.
 3. **The arguments** are held against the limits of the document. An argument that a tool does not have is refused.
 4. **The defaults** are put in.
-5. **The logic** is called. It gets what the host has put into the request by `from_request`.
+5. **The logic** is called. It gets by `from_request` what `Host::call` has handed on.
 6. **The answer** of a tool is made of the answer over HTTP, so the two cannot differ: a good one is a structure, with its headers beside the body; an error is a text with the status, the headers and the body.
 
-A refusal of arguments looks the same over both, with the same status and code for a limit of the document. Over MCP its words say more, since a model corrects its call by them. They never repeat the value.
+**The rest can be run again** in the same call, such as after a conflict in a database, with the same arguments. For this what was read of the body of a request is kept, up to 2 MiB; a longer one is refused. The body is read only when the host lets the call go on and an operation needs it.
 
-It differs where openapi-to-rust answers in a way of its own:
+**A call comes to its end** even when the caller is gone, over both ways, so it cannot stop between the logic and the end of a transaction. For this it runs in a task of its own. What a layer has said of its task, such as a span of `tracing`, the host has to hand on in the extensions.
+
+**The list of tools** has those for which `Host::shows` says yes, so it is marked as private to the caller. That is no protection: a tool that is not shown can be called, and `Host::call` decides.
+
+**`Host::refuse`** makes the answer when the logic gave none, so the answer has the form that the contract promises. It gets a `Refusal`: a status, a code, and for each wrong argument the code, the place and words. The words never repeat the value. A limit of the document has the same status and code over both ways. The place is named as the caller knows it, `/query/limit` in a request and `/limit` for a tool, and over MCP the words say more, since a model corrects its call by them.
+
+**A panic** in the logic or in the host comes to `refuse` as 500, `internal_error`, without its text; one in `refuse` itself is a bare 500. So is an answer of the logic that HTTP cannot carry, such as a line break in a header: `refuse` is not asked, and the host sees the status. The first needs `panic = "unwind"`, which is what Cargo does by itself.
+
+Some requests do not come to the host, since they belong to no operation: an address or a method that does not exist, an unknown tool, and a message that MCP does not allow.
+
+A refusal differs where openapi-to-rust judges in a way of its own:
 
 | What is wrong                                                                        | Over HTTP                | Over MCP                 |
 | ------------------------------------------------------------------------------------ | ------------------------ | ------------------------ |
@@ -84,15 +94,17 @@ Over stdio there is no request, so the extensions are empty.
 
 | Action                                             | What it does                                                                        |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `"pass"`                                           | hands the mark to the program: of an operation to the guard, all others as a list   |
-| `{ web = "http", tool = "mcp", none = "inside" }`  | says for each value of the mark from where alone the operation can be called        |
+| `"pass"`                                           | hands the mark to the program: of an operation to the host, all others as a list    |
+| `{ web = "http", tool = "mcp", none = "inside" }`  | says for each value of the mark from where alone the operation can be called; `true` and numbers are written as keys too: `{ true = "mcp" }` |
 | `"secret"`                                         | prints `***` for the value in `Debug`                                               |
-| `"read-only"`, `"idempotent"`                      | becomes a hint of the tool                                                          |
+| `"read-only"`, `"idempotent"`, `"destructive"`, `"open-world"` | becomes a [hint of the tool](#how-a-tool-is-made)                       |
 | `"values"`                                         | adds the words about the values of an enum to its description                       |
 | `"input"`                                          | describes an input that has no body                                                 |
 | `"ignore"`                                         | leaves the mark out                                                                 |
 
 An operation without such a mark can be called everywhere. One that cannot be called over HTTP is no route at all, so nothing opens it by mistake. Two marks that say different things of one operation are refused.
+
+**In the code** a mark that is passed on is a text, a number, a `bool`, or a list of one of them, such as `&'static [&'static str]`. A structure and a mixed list are a text in JSON.
 
 A secret keeps its type, so logic that prints the one field itself still shows it.
 
@@ -100,7 +112,7 @@ A secret keeps its type, so logic that prints the one field itself still shows i
 
 - **Its name** is that of the operation: `list_books` for `ListBooks`. Two operations that get one name are refused.
 - **Its arguments** are the parameters and the members of the body, side by side. The body becomes one argument, `body`, when a name would stand twice, when it is no plain object, or when it can be left out while a member of it is required.
-- **Its hints:** `GET` only reads, `PUT` and `DELETE` can be repeated. A mark goes before the method.
+- **Its hints:** `GET` only reads, `PUT` and `DELETE` can be repeated. A mark goes before the method. The two others are written only when the settings name a mark for them, and then an operation without the mark is not destructive, but for `DELETE`, and keeps to its own world. Without such a mark in the settings nothing is said, and a client takes the worst.
 - **Its result** has a schema when every good answer has a body.
 
 ### What is not taken
@@ -120,6 +132,7 @@ The program stops and says what to do:
 | What openapi-to-rust 0.26 does                                              | What is done                                                                    |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | leaves the defaults out, and gives the logic an `Option`                    | the logic gets the default, though the type stays an `Option`                   |
+| writes for each `oneOf` how it is read, long code even where the program only writes it | taken out for types that stand only in answers                        |
 | derives `Debug` for types with secrets                                      | `Debug` of our own takes its place                                              |
 | takes a parameter whose schema is a reference to a number for a text        | it gets a copy of the document with the schema itself in that place             |
 | gives some marks a meaning of its own, such as that of `pattern` to `x-pattern` | its copy has no marks but `x-enum-varnames` and `x-enum-descriptions`       |
@@ -159,6 +172,7 @@ Found with version 1.75.1 of the plugin, by [a contract](generator/marks/tests/c
 | The description, title or default of a member whose type is a reference          | drops it, or puts the default into `allOf` | `description`, `title`, `default` beside `$ref`                       |
 | The description of an input without a body                                       | drops it                                   | `x-input` of the operation                                            |
 | The description and the marks of a value of an enum                              | drops them                                 | `x-enum-values` of the enum                                           |
+| `@sensitive` on a structure, a list, a number or a time                          | writes `format: password`, which is for a text | takes it out where the type is not `string`                      |
 | The message of `@deprecated`, and the trait on a service or an answer             | drops it, or adds it to the description    | `x-deprecated`                                                        |
 | The title of an operation                                                        | drops it                                   | `summary`                                                             |
 | A limit of a member that takes the place of that of its shape                    | mixes the two                              | the limit of the member alone                                         |
@@ -172,11 +186,14 @@ How a mark is written:
 - **Its name** is that of the trait, in small letters with dashes. Two traits that would get one name are refused.
 - **Its place** is the operation, the schema of the member or of the shape. A mark of a member goes before the same mark of its shape, as in Smithy.
 
+**The code of an error.** With `--constant 'example.library#errorCode=code'` the value of the trait becomes the only value, `const`, of the member `code` in the schema of the shape that has the trait. It can be given several times, each time with another trait. For a member of the type `String` openapi-to-rust then makes a type with this one value, which nobody can mistake; one that is an enum keeps the type of the enum, and the logic says which value. The mark itself stays in the document too.
+
 What stops the program:
 
+- **A constant that does not fit:** a trait that the contract does not have or whose value is no text, a shape without the member, a member that can be left out, that is no text, whose enum or `@length` does not allow the value, or that has another default; and two traits that give it different values. The trait has to stand on a structure. A `@pattern` is not held against the value.
 - **A trait of Smithy that it does not know,** since what it says could be lost.
 - **A way in that the plugin does not know,** such as `@httpDigestAuth`. It writes `@httpBearerAuth`, `@httpBasicAuth` and `@httpApiKeyAuth` as `security`, and that is held against the contract.
-- **Two errors of one operation with the same status and the same members:** over HTTP nobody could tell them apart.
+- **Two errors of one operation with one status that nobody could surely tell apart** over HTTP. They can be told apart when one has a required member that the other does not have at all, or when a member that both require never has the same value in both: a constant, or two enums without a common value. A member that can be left out tells nothing.
 - **A limit, a member, an error or an operation that is not in the document** as the contract has it. The plugin leaves out a limit that stands on a member whose type is a reference: put it on the shape.
 - **What OpenAPI has no room for:** an operation without `@http`, a query written into the address, a label of several segments, a header with a name that OpenAPI passes over, and a header of an error that shares its status with another.
 - **What the ready generators or MCP cannot carry:** a time in another format than `date-time`, and bytes as a whole payload. Resources are not known yet and are refused too.

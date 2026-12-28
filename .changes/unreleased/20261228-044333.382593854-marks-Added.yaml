@@ -1,0 +1,4 @@
+project: marks
+kind: Added
+body: '`--constant ''example.library#errorCode=code''` makes the value of a trait the only value, `const`, of a member. Errors with one status that differ only by their code are now taken.'
+time: 2026-12-28T04:43:33.382593854+01:00

@@ -10,7 +10,7 @@ use axum::{
         header::{CONTENT_LENGTH, CONTENT_TYPE},
         request::Parts,
     },
-    response::{IntoResponse, Response},
+    response::Response,
 };
 use jsonschema::error::ValidationErrorKind;
 use rmcp::{
@@ -26,25 +26,25 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::{
-    Defaults, Guard, Logic, OPERATIONS, Operation,
-    call::with_request,
+    Defaults, Host, Logic, OPERATIONS, Operation, Refusal,
+    call::{answer, is_shown},
     calls::{Calls, INSTRUCTIONS, NAME, VERSION},
-    service::{InvalidParameter, ProblemDetails, RequestValidationRejection},
+    service::InvalidParameter,
 };
 
 /// The answer to a call, or why its arguments are not taken.
-pub(super) type Answer = Result<Response, RequestValidationRejection>;
+pub(super) type Answer = Result<Response, Refusal>;
 
 /// The operations that can be called over MCP. A server of `rmcp` takes it as its handler.
 #[derive(Clone, Debug)]
-pub struct Tools<T, G> {
+pub struct Tools<T, H> {
     logic: Defaults<T>,
-    guard: G,
+    host: H,
 }
 
-impl<T: Logic, G: Guard> Tools<T, G> {
-    pub(super) const fn new(logic: Defaults<T>, guard: G) -> Self {
-        Self { logic, guard }
+impl<T: Logic, H: Host> Tools<T, H> {
+    pub(super) const fn new(logic: Defaults<T>, host: H) -> Self {
+        Self { logic, host }
     }
 }
 
@@ -73,7 +73,7 @@ static TOOLS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
     entries.collect()
 });
 
-impl<T: Logic, G: Guard> ServerHandler for Tools<T, G> {
+impl<T: Logic, H: Host> ServerHandler for Tools<T, H> {
     fn get_info(&self) -> ServerConfig {
         let capabilities = ServerCapabilities::builder().enable_tools().build();
         let info =
@@ -93,7 +93,7 @@ impl<T: Logic, G: Guard> ServerHandler for Tools<T, G> {
         let request = request(&context);
         let mut tools = Vec::new();
         for entry in TOOLS.iter() {
-            if self.guard.allow(entry.operation, &request).await.is_ok() {
+            if is_shown(&self.host, entry.operation, &request).await {
                 tools.push(entry.tool.clone());
             }
         }
@@ -114,17 +114,12 @@ impl<T: Logic, G: Guard> ServerHandler for Tools<T, G> {
         };
         let request = request(&context);
         let operation = entry.operation;
-        if let Err(denied) = self.guard.allow(operation, &request).await {
-            return Ok(result(operation, denied.into_response()).await.into());
-        }
-        let arguments = checked(entry, call.arguments.unwrap_or_default());
-        let answer = match arguments {
-            Ok(arguments) => {
-                with_request(request, Calls::run(&self.logic, operation, arguments)).await
-            }
-            Err(refusal) => Err(refusal),
+        let arguments = call.arguments.unwrap_or_default();
+        let way = || async {
+            let arguments = checked(entry, arguments.clone())?;
+            Calls::run(&self.logic, operation, arguments).await
         };
-        let response = answer.unwrap_or_else(IntoResponse::into_response);
+        let response = answer(&self.host, operation, request, way).await;
         Ok(result(operation, response).await.into())
     }
 }
@@ -142,22 +137,17 @@ pub(super) struct Arguments(JsonObject);
 
 impl Arguments {
     /// The argument with the name.
-    pub(super) fn take<V: DeserializeOwned>(
-        &mut self,
-        name: &str,
-    ) -> Result<V, RequestValidationRejection> {
+    pub(super) fn take<V: DeserializeOwned>(&mut self, name: &str) -> Result<V, Refusal> {
         read(name, self.0.remove(name).unwrap_or(Value::Null))
     }
 
     /// The members of the body: all that is left.
-    pub(super) fn rest<V: DeserializeOwned>(self) -> Result<V, RequestValidationRejection> {
+    pub(super) fn rest<V: DeserializeOwned>(self) -> Result<V, Refusal> {
         read("", Value::Object(self.0))
     }
 
     /// The members of a body that may be left out.
-    pub(super) fn rest_if_any<V: DeserializeOwned>(
-        self,
-    ) -> Result<Option<V>, RequestValidationRejection> {
+    pub(super) fn rest_if_any<V: DeserializeOwned>(self) -> Result<Option<V>, Refusal> {
         if self.0.is_empty() {
             Ok(None)
         } else {
@@ -166,7 +156,7 @@ impl Arguments {
     }
 }
 
-fn read<V: DeserializeOwned>(name: &str, value: Value) -> Result<V, RequestValidationRejection> {
+fn read<V: DeserializeOwned>(name: &str, value: Value) -> Result<V, Refusal> {
     // The reason itself would hold the value, which may be a secret.
     serde_json::from_value(value).map_err(|_| {
         let location = if name.is_empty() {
@@ -180,7 +170,7 @@ fn read<V: DeserializeOwned>(name: &str, value: Value) -> Result<V, RequestValid
             message: "a value does not fit its format, such as a number that is too large"
                 .to_owned(),
         };
-        refusal(StatusCode::UNPROCESSABLE_ENTITY, vec![error])
+        refusal(vec![error])
     })
 }
 
@@ -190,9 +180,13 @@ fn pointer(name: &str) -> String {
 }
 
 /// Holds the arguments against the schema of the tool, before the logic sees them.
-fn checked(entry: &Entry, arguments: JsonObject) -> Result<Arguments, RequestValidationRejection> {
+fn checked(entry: &Entry, arguments: JsonObject) -> Result<Arguments, Refusal> {
     let Some(check) = &entry.check else {
-        return Err(refusal(StatusCode::INTERNAL_SERVER_ERROR, Vec::new()));
+        return Err(Refusal {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            code: "generated_contract_error".to_owned(),
+            errors: Vec::new(),
+        });
     };
     let whole = Value::Object(arguments);
     // As many problems at once as over HTTP, with codes of the same kind. The text says more,
@@ -214,7 +208,7 @@ fn checked(entry: &Entry, arguments: JsonObject) -> Result<Arguments, RequestVal
     errors.sort_by(|left, right| left.location.cmp(&right.location));
     match whole {
         Value::Object(arguments) if errors.is_empty() => Ok(Arguments(arguments)),
-        _ => Err(refusal(StatusCode::UNPROCESSABLE_ENTITY, errors)),
+        _ => Err(refusal(errors)),
     }
 }
 
@@ -231,14 +225,12 @@ fn snake(keyword: &str) -> String {
 }
 
 /// The same refusal as over HTTP.
-fn refusal(status: StatusCode, errors: Vec<InvalidParameter>) -> RequestValidationRejection {
-    RequestValidationRejection(ProblemDetails {
-        r#type: "https://openapi-to-rust.dev/problems/validation".to_owned(),
-        title: "Request validation failed".to_owned(),
-        status: status.as_u16(),
+fn refusal(errors: Vec<InvalidParameter>) -> Refusal {
+    Refusal {
+        status: StatusCode::UNPROCESSABLE_ENTITY,
         code: "request_validation_failed".to_owned(),
         errors,
-    })
+    }
 }
 
 /// The answer over HTTP as the result of a tool: a good one by its members, an error by

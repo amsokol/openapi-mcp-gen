@@ -7,13 +7,14 @@ use std::fmt::Write as _;
 /// the version, whether the default features are left out, and the features. The version of
 /// `jsonschema` is that of `jsonschema-regex` in the `Cargo.toml` at the root, by which the
 /// patterns are looked at. Without `idna` two formats would not be checked.
-const OWN: [(&str, &str, bool, &[&str]); 6] = [
+const OWN: [(&str, &str, bool, &[&str]); 7] = [
     ("async-trait", "0.1", false, &[]),
     ("axum", "0.8", true, &["json"]),
+    ("futures-util", "0.3", true, &["std"]),
     ("jsonschema", "0.67", true, &["idna"]),
     ("rmcp", "3.17", true, &["server"]),
     ("serde_json", "1", false, &[]),
-    ("tokio", "1", false, &["rt"]),
+    ("tokio", "1", false, &["rt", "sync"]),
 ];
 
 /// Takes the place of chrono: see the module `times`.
@@ -109,11 +110,12 @@ mod tests {
         "#;
         let expected = r#"
 axum = { version = "0.8", features = ["json", "macros"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 jiff = { version = "1", default-features = false, features = ["serde", "std"] }
 jsonschema = { version = "0.67", default-features = false, features = ["idna"] }
 rmcp = { version = "3.17", default-features = false, features = ["server"] }
 serde_json = "1"
-tokio = { version = "1", features = ["rt"] }
+tokio = { version = "1", features = ["rt", "sync"] }
 url = "2"
 "#;
         let list = needs(theirs).unwrap();

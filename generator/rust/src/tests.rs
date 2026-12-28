@@ -18,6 +18,9 @@ x-secret = "secret"
 x-type = "pass"
 x-2nd = "pass"
 x-called = { inside = "inside" }
+x-topics = "pass"
+x-days = "pass"
+x-kept = "pass"
 "#;
 
 /// The routes to these methods. The part of an address after its parameter is left out, as
@@ -946,4 +949,103 @@ fn a_mark_gets_a_name_that_rust_takes() {
     ] {
         assert!(code.contains(expected), "{expected}\nis not in\n{code}");
     }
+}
+
+/// A list of texts, of numbers or of booleans is one in the code too. All else that is no
+/// plain value stands there as JSON.
+#[test]
+fn a_mark_with_a_list_has_a_type() {
+    let schemas = json!({
+        "Book": {
+            "type": "object", "properties": {},
+            "x-topics": ["paper", "ink"], "x-days": [1, -20000], "x-kept": { "for": [1] },
+        },
+        "Card": { "type": "string", "x-topics": [], "x-days": [], "x-kept": ["a", 1] },
+    });
+    let types = "
+        /// at Book
+        pub struct Book {}
+    ";
+    let files = written(&document(&schemas), ADD, types).unwrap();
+    let code = files.get("contract.rs").unwrap();
+    for expected in [
+        "/// The mark `x-topics`.\n    pub topics: Option<&'static [&'static str]>,",
+        "/// The mark `x-days`.\n    pub days: Option<&'static [i64]>,",
+        "/// The mark `x-kept`, as JSON.\n    pub kept: Option<&'static str>,",
+        r#"topics: Some(&["paper", "ink"]),"#,
+        "days: Some(&[1, -20_000]),",
+        r#"kept: Some("{\"for\":[1]}"),"#,
+        "topics: Some(&[]),",
+        "days: Some(&[]),",
+        r#"kept: Some("[\"a\",1]"),"#,
+    ] {
+        assert!(code.contains(expected), "{expected}\nis not in\n{code}");
+    }
+}
+
+/// openapi-to-rust writes a long reader for each `oneOf`. One that is only in answers is read
+/// by nobody, and neither is what holds it.
+#[test]
+fn only_what_a_request_holds_can_be_read() {
+    let text = json!({ "type": "string" });
+    let choice = |name: &str| json!({ "$ref": format!("#/components/schemas/{name}") });
+    let one = json!({ "oneOf": [text, { "type": "integer" }] });
+    let schemas = json!({
+        "Book": { "type": "object", "properties": { "liked": choice("Liked") } },
+        "Liked": one,
+        "Lost": one,
+        "Card": { "type": "object", "properties": { "lost": choice("Lost") } },
+        "Cards": { "type": "object", "properties": { "all": { "type": "array", "items": choice("Card") } } },
+        "Desk": { "type": "object", "properties": { "row": text } },
+    });
+    let types = "
+        /// at Book
+        #[derive(Debug, Clone, Deserialize, Serialize)]
+        pub struct Book { pub liked: Option<Box<Liked>> }
+        /// at Liked
+        #[derive(Debug, Clone)]
+        pub enum Liked { Text(String), Number(i64) }
+        impl<'de> Deserialize<'de> for Liked { fn read_liked() {} }
+        /// at Lost
+        #[derive(Debug, Clone)]
+        pub enum Lost { Text(String), Number(i64) }
+        impl Serialize for Lost { fn write_lost() {} }
+        impl<'de> Deserialize<'de> for Lost { fn read_lost() {} }
+        /// at Card
+        #[derive(Debug, Clone, Deserialize, Serialize)]
+        pub struct Card { pub lost: Option<Lost> }
+        pub type Pile = Vec<Card>;
+        /// at Cards
+        #[derive(Debug, Deserialize, Clone)]
+        pub struct Cards { pub all: Option<Pile> }
+        /// at Desk
+        #[derive(Debug, Clone, Deserialize, Serialize)]
+        pub struct Desk { pub row: Option<String> }
+    ";
+    let types: Vec<_> = types.lines().map(str::trim).collect();
+    let files = written(&document(&schemas), ADD, &types.join("\n")).unwrap();
+    let code = files.get("service/types.rs").unwrap();
+    let lines: Vec<_> = code.lines().map(str::trim).collect();
+    let before = |name: &str| {
+        let at = lines
+            .iter()
+            .position(|line| line.starts_with(name))
+            .unwrap();
+        *lines.get(at - 1).unwrap()
+    };
+    // What a program may keep somewhere stays as it was, when it costs nothing.
+    let read = "#[derive(Debug, Clone, Deserialize, Serialize)]";
+    assert_eq!(before("pub struct Book"), read);
+    assert_eq!(before("pub struct Desk"), read);
+    assert_eq!(
+        before("pub struct Card "),
+        "#[derive(Debug, Clone, Serialize)]"
+    );
+    assert_eq!(before("pub struct Cards"), "#[derive(Debug, Clone)]");
+    assert!(
+        code.contains("read_liked") && code.contains("write_lost"),
+        "{code}"
+    );
+    assert!(!code.contains("read_lost"), "{code}");
+    assert!(!code.contains("Deserialize<'de> for Lost"), "{code}");
 }

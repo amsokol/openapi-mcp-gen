@@ -29,12 +29,14 @@ impl<T: service::ServerApi> service::ServerApi for Defaults<T> {
         mut order: Option<service::Order>,
         mut limit: Option<i32>,
     ) -> service::ListBooksResponse {
+        super::call::reached();
         available.get_or_insert(false);
         order.get_or_insert(service::Order::Title);
         limit.get_or_insert(20);
         self.0.list_books(author, genre, available, order, limit).await
     }
     async fn get_book(&self, isbn: String) -> service::GetBookResponse {
+        super::call::reached();
         self.0.get_book(isbn).await
     }
     async fn borrow_book(
@@ -42,22 +44,26 @@ impl<T: service::ServerApi> service::ServerApi for Defaults<T> {
         isbn: String,
         mut body: service::BorrowBookRequestContent,
     ) -> service::BorrowBookResponse {
+        super::call::reached();
         body.fill();
         self.0.borrow_book(isbn, body).await
     }
     async fn return_book(&self, loan: String) -> service::ReturnBookResponse {
+        super::call::reached();
         self.0.return_book(loan).await
     }
     async fn remind_readers(
         &self,
         body: service::RemindReadersRequestContent,
     ) -> service::RemindReadersResponse {
+        super::call::reached();
         self.0.remind_readers(body).await
     }
     async fn suggest_books(
         &self,
         mut body: service::SuggestBooksRequestContent,
     ) -> service::SuggestBooksResponse {
+        super::call::reached();
         body.fill();
         self.0.suggest_books(body).await
     }
