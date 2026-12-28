@@ -1,4 +1,0 @@
-project: rust
-kind: Breaking
-body: 'The trait `Host` takes the place of `Guard`, and `Denied` is gone. It has `shows`, which tools a caller finds in the list; `call`, which stands around every call and answers it, itself or by `proceed.run(request)`; and `refuse`, which makes the answer when the arguments are wrong or something panics. What to do: implement `Host` in place of `Guard`. In `call` return a response of your own where `allow` gave `Denied`, else `proceed.run(request).await`; let `shows` ask the same question; let `refuse` give `refusal.into_response()` for the plain form, or the error of your contract. Generate the code anew and add the crates of `REQUIRED_DEPS.toml`: `futures-util` is new, and `tokio` needs the feature `sync`.'
-time: 2026-12-28T04:43:32.190885005+01:00

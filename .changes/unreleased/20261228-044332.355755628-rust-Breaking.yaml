@@ -1,4 +1,0 @@
-project: rust
-kind: Breaking
-body: 'A mark with a list of texts, numbers or flags comes to the program as a list, such as `Option<&''static [&''static str]>`, and no more as a text in JSON. What to do: take out the code that parsed the text. Structures and mixed lists stay a text in JSON.'
-time: 2026-12-28T04:43:32.355755628+01:00
